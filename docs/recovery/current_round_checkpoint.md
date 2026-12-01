@@ -1,5 +1,10 @@
 # Current Recovery Checkpoint
 
+2026-12-01: split audit completed and reproduced. See
+round_20261201_split_audit.md and ../split_audit_v1.md for artifact paths,
+counts and checks. No training or pending jobs. Next: decide the treatment
+of 94 candidate clusters before locking split assignments.
+
 Latest round, 2026-11-16: paper-folder compilation repaired and verified.
 See round_20261116_editor_compile.md. No running jobs or remaining compile
 blockers. Next user action if the preview is stale: click Compile PDF.

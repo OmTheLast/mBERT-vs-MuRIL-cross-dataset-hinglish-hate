@@ -1307,3 +1307,10 @@ Verification: the built-in desktop LaTeX compiler returned success for
 matched 31 result rows to saved CSVs and checked all citation keys, cross
 references and four PNG figure paths. No separate PDF was compiled/exported.
 The current editor remained open. Remaining research gaps are unchanged.
+
+## 2026-12-01: evaluation redesign, data audit only
+
+The [split audit](split_audit_v1.md) records proposed fixed assignments,
+CM cross-split clusters, an unreviewed candidate queue and token-length
+differences. Public outputs contain aggregates and checksums only. No models
+were trained or tested. Decisions on exclusions and the token limit are open.

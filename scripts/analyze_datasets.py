@@ -9,7 +9,6 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 
 
@@ -331,6 +330,8 @@ def duplicate_examples(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 
 def make_figures(profile: pd.DataFrame, script: pd.DataFrame, label_lengths: pd.DataFrame, frames: dict[str, pd.DataFrame]) -> list[Path]:
+    import matplotlib.pyplot as plt
+
     plt.rcParams.update({"figure.dpi": 140, "savefig.dpi": 300, "font.family": "DejaVu Sans"})
     paths: list[Path] = []
 
