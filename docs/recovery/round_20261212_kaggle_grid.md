@@ -30,3 +30,6 @@ Milestone: 2e-5 both seeds verified (4/16). mBERT seed 202 selected
 epoch 4, 0.6707 macro F1 (rounded). Next group: 3e-5, then 5e-5, 1e-5.
 Aggregate outputs: results/matched_v2/kaggle_tuning_epochs.csv and
 kaggle_tuning_rates.csv. Track verified count in grid_status.json.
+
+Milestone: 3e-5 both seeds verified and compacted (8/16). The grid
+advanced to MuRIL 5e-5 seed 101. No test scoring or final seeds.

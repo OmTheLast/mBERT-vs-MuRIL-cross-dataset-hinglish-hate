@@ -1397,3 +1397,13 @@ mBERT's selected epoch moved from one to four. Its selected lead was
 establish statistical reliability. Across the two tuning seeds the mean
 validation macro F1 was 66.38% for mBERT and 64.93% for MuRIL. No test
 rows were scored. All 16 epoch metrics were checked against local predictions.
+
+### Kaggle tuning: 3e-5
+
+Both mBERT runs selected epoch 2 (66.01% and 67.67% macro F1). Both
+MuRIL runs selected epoch 4 (62.83% and 67.58%). MuRIL again moved from
+zero positive predictions at epoch 1 to both classes at epoch 2. Its
+selected score fell at seed 101 and rose at seed 202 relative to 2e-5.
+Its mean rose just 0.28 percentage points while its between-seed sample
+SD increased from 1.01 to 3.36 points. This is not a consistent benefit
+of a higher learning rate. Means are over two tuning runs, not test scores.
