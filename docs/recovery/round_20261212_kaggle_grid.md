@@ -33,3 +33,6 @@ kaggle_tuning_rates.csv. Track verified count in grid_status.json.
 
 Milestone: 3e-5 both seeds verified and compacted (8/16). The grid
 advanced to MuRIL 5e-5 seed 101. No test scoring or final seeds.
+
+Milestone: 5e-5 both seeds verified (12/16), selected and last weights
+retained. Aggregate tables saved. Remaining: 1e-5 both seeds and models.

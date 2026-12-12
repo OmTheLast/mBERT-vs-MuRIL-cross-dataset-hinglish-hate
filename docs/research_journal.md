@@ -1407,3 +1407,12 @@ selected score fell at seed 101 and rose at seed 202 relative to 2e-5.
 Its mean rose just 0.28 percentage points while its between-seed sample
 SD increased from 1.01 to 3.36 points. This is not a consistent benefit
 of a higher learning rate. Means are over two tuning runs, not test scores.
+
+### Kaggle tuning: 5e-5
+
+MuRIL predicted positives in epoch 1 at both seeds (24 and 25 true
+positives without false alarms), unlike 2e-5 and 3e-5. Its selected
+checkpoints (epochs 3 and 4) both caught 96 of 277 positives, with 26
+and 27 false alarms. Earlier positive calls did not yield better mean
+validation macro F1: 63.84% for MuRIL and 65.44% for mBERT at 5e-5,
+both below their respective means at 2e-5 and 3e-5.
