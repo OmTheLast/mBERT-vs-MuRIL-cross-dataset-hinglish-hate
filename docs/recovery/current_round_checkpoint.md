@@ -1,8 +1,11 @@
 # Current Recovery Checkpoint
 
-Kaggle tuning grid, 2026-12-12: 2e-5 verified at seeds 101 and 202.
-See round_20261212_kaggle_grid.md for restart instructions. Check
-runs/matched_v2/grid_status.json for the current job and verify the PID.
+2026-12-12: Kaggle matched v2 grid completed and verified. No active jobs.
+See round_20261212_kaggle_grid.md. Do not resume completed jobs.
+Kaggle only: mBERT 1e-5, MuRIL 3e-5. No final seeds or test scores used.
+Next proposed step: prepare the validation-only CM tuning grid.
+
+## Earlier milestones
 
 2026-12-12: Kaggle seed 101 at 2e-5 finished and verified for both models.
 See round_20261212_kaggle_resume.md. Do not resume these completed runs.

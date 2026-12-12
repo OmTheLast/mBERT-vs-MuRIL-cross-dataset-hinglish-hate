@@ -1416,3 +1416,35 @@ checkpoints (epochs 3 and 4) both caught 96 of 277 positives, with 26
 and 27 false alarms. Earlier positive calls did not yield better mean
 validation macro F1: 63.84% for MuRIL and 65.44% for mBERT at 5e-5,
 both below their respective means at 2e-5 and 3e-5.
+
+### Kaggle tuning complete: 1e-5 and rate selection
+
+All 16 runs completed under the [fixed protocol](matched_v2_protocol.md).
+The [epoch table](../results/matched_v2/kaggle_tuning_epochs.csv) includes
+all 64 validation outcomes, including collapses. The [rate table](../results/matched_v2/kaggle_tuning_rates.csv)
+summarizes each run's highest validation macro F1 (earliest tie), then
+averages the two tuning seeds. Values below are percentages, mean +/- sample
+SD. Bold indicates the chosen rate within each model.
+
+| Rate | mBERT | MuRIL | First MuRIL positive prediction, epoch (101 / 202) |
+|---|---:|---:|---:|
+| 1e-5 | **67.94 +/- 0.35** | 46.99 +/- 0.00 | 4 / 3 |
+| 2e-5 | 66.38 +/- 0.97 | 64.93 +/- 1.01 | 2 / 2 |
+| 3e-5 | 66.84 +/- 1.17 | **65.20 +/- 3.36** | 2 / 2 |
+| 5e-5 | 65.44 +/- 0.52 | 63.84 +/- 0.08 | 1 / 1 |
+
+At 1e-5, mBERT selected epochs 3 and 4. MuRIL selected epochs 4 and 3.
+The two MuRIL runs flagged exactly the same 25 validation rows, all
+positive, missing 252 others. A post-hoc row comparison found that
+MuRIL's first-epoch flags at 5e-5 were a subset (24/25, seed 101) or an
+exact match (25/25, seed 202) of this set. This overlap is exploratory;
+the content or cause of the shared predictions was not established.
+
+MuRIL showed one-class outputs in 9 of 32 validation epochs, across six
+of eight runs; mBERT had none. No selected checkpoint predicted just one
+class. Higher rates coincided with earlier positive predictions here, but
+the highest rate did not maximize macro F1. The selected MuRIL rate beat
+2e-5 by only 0.28 points on average and varied more between seeds.
+Use 1e-5 for mBERT and 3e-5 for MuRIL in the subsequent Kaggle final runs.
+This does not determine the rates for CM or THAR. These are tuning data,
+not independent test results or evidence of statistical significance.

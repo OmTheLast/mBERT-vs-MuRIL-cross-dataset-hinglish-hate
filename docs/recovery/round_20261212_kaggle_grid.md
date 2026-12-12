@@ -36,3 +36,13 @@ advanced to MuRIL 5e-5 seed 101. No test scoring or final seeds.
 
 Milestone: 5e-5 both seeds verified (12/16), selected and last weights
 retained. Aggregate tables saved. Remaining: 1e-5 both seeds and models.
+
+End: 16/16 Kaggle tuning runs completed and verified. Grid PID 6123
+exited successfully. No active training jobs. Rechecked all 64 epochs
+after cleanup with .venv/bin/python experiments/kaggle_grid.py. Only seeds
+101 and 202 were used. Selected 1e-5 mBERT and 3e-5 MuRIL. Aggregate
+results and analysis are in results/matched_v2 and docs/research_journal.md.
+Local runs/matched_v2 holds 23 selected/final weight snapshots across 16 runs
+(about 18 GiB total, 152 GiB free). All optimizer files for completed
+Kaggle tuning runs removed. Retention records, histories and predictions
+remain. Next: prepare the same validation-only grid for CM, not final testing.
