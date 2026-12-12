@@ -27,6 +27,9 @@ REVISIONS = {"mbert": "3f076fdb1ab68d5b2880cb87a0886f315b8146f8",
              "muril": "afd9f36c7923d54e97903922ff1b260d091d202f"}
 RATES = (1e-5, 2e-5, 3e-5, 5e-5)
 SEEDS = (101, 202)
+FINAL_SEEDS = (7, 13, 42, 73, 97)
+if set(SEEDS) & set(FINAL_SEEDS):
+    raise ValueError("Tuning and final seeds must be disjoint")
 MANIFEST = "cc027e69f0c42494ce46a2cec83f3f6ad87d34e16cf9bc82ee678e5e40b1a9e7"
 
 
@@ -105,6 +108,8 @@ def encode(frame, tokenizer):
 
 
 def tune(args):
+    if args.seed not in SEEDS or args.lr not in RATES:
+        raise ValueError("Outside the tuning grid")
     train, val = development(args.dataset)
     device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cpu" and not args.allow_cpu:
@@ -114,6 +119,7 @@ def tune(args):
     run = RUNS / f"{args.dataset}_{args.model}_lr{args.lr:g}_seed{args.seed}"
     run.mkdir(parents=True, exist_ok=True)
     config = dict(dataset=args.dataset, model=args.model, lr=args.lr, seed=args.seed, device=device,
+                  seed_role="tuning",
                   revision=REVISIONS[args.model], manifest=MANIFEST, epochs=4, max_length=256,
                   train_rows=len(train), validation_rows=len(val), batch_size=16,
                   warmup_ratio=0.1, weight_decay=0.01, torch=str(torch.__version__),

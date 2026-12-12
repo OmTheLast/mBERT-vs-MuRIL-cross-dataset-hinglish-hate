@@ -68,3 +68,23 @@ and scores. Checkpoints include optimizer, scheduler, trainer step, CPU
 and device random states. Keep the latest and best during training. Stop
 before launching another run if less than 25 GiB remain. Verify outputs
 and review disk use before archiving any completed tuning checkpoints.
+
+## Kaggle grid and storage
+
+The tuning seeds are 101 and 202 only. The final seeds 7, 13, 42, 73 and
+97 are reserved. The tuning command rejects them. To start or resume the
+Kaggle grid, first check there is no active training process. Then run:
+
+    .venv/bin/python -u experiments/kaggle_grid.py --run --compact
+
+Without either flag the command verifies and summarizes completed runs
+only. The queue skips finished runs and resumes interrupted ones from
+their latest complete checkpoint. The order is 2e-5, 3e-5, 5e-5, 1e-5.
+Local progress lives in runs/matched_v2/grid_status.json and each run's
+process.json, training.log (queue launches), checkpoints and finished.json.
+After checking each epoch against the ordered validation predictions and
+the selected model replay, --compact retains the selected and final weights
+and removes intermediate checkpoints and restart-only files. Finished runs
+are no longer resumable. Per-row data stays local. Aggregate tables in
+results/matched_v2/kaggle_tuning_{epochs,rates}.csv are provisional until
+all 16 runs are verified. No learning rate is chosen from a partial grid.
