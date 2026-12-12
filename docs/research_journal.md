@@ -1314,3 +1314,25 @@ The [split audit](split_audit_v1.md) records proposed fixed assignments,
 CM cross-split clusters, an unreviewed candidate queue and token-length
 differences. Public outputs contain aggregates and checksums only. No models
 were trained or tested. Decisions on exclusions and the token limit are open.
+
+## 2026-12-12: matched v2, first validation checkpoint
+
+The [protocol](matched_v2_protocol.md) was committed as 1659b8d before
+training. It freezes the audited assignments and sets a 256-token limit.
+The [two reference classifiers](../results/matched_v2/baseline_validation.csv)
+ran on every dataset. The [Kaggle pilot](../results/matched_v2/pilot_epoch1_validation.csv)
+paused both four-epoch runs after epoch one, with seed 101 and rate 2e-5.
+
+| Kaggle validation, 709 rows | Macro F1 | Harmful caught / 277 | False alarms / 432 |
+|---|---:|---:|---:|
+| TF-IDF logistic regression | 63.6% | 150 | 117 |
+| TF-IDF linear SVM | 62.7% | 140 | 110 |
+| mBERT, epoch 1 | 65.7% | 117 | 49 |
+| MuRIL, epoch 1 | 37.9% | 0 | 0 |
+
+MuRIL predicted only non-hate. Its 60.9% accuracy is simply the fraction
+of non-hate labels, not evidence of detecting hate. mBERT had higher
+macro F1 but caught 33 fewer positives than logistic regression. Neither
+the one-class outcome nor the ranking establishes how the selected models
+will perform after tuning. These are validation results, not test scores.
+No final-test predictions were made. Resume both schedules unchanged.

@@ -1,7 +1,9 @@
 # Current Recovery Checkpoint
 
-2026-12-12: matched preparation started; see round_20261212_matched.md.
-Next: classify audit candidates, verify hashes and freeze the protocol.
+2026-12-12: matched v2 splits frozen; all six validation baselines and the
+Kaggle pair at epoch 1/4 verified. No active jobs. No final-test scoring.
+Next: use the two --resume commands in round_20261212_matched.md to continue
+from step 208. Confirm step progression and storage before expanding tuning.
 
 2026-12-01: split audit completed and reproduced. See
 round_20261201_split_audit.md and ../split_audit_v1.md for artifact paths,
