@@ -1,0 +1,70 @@
+# Matched comparison v2 | December 12, 2026
+
+Primary question: on each dataset, what is the difference in mean test
+macro F1 (mBERT minus MuRIL) given equal tuning budgets? Report all three
+comparisons. Macro F1 weights both classes equally. Positive F1, recall,
+precision, confusion counts and one-class predictions are secondary.
+The earlier experiments remain exploratory. Even the new test partitions
+are drawn from previously studied datasets.
+
+## Frozen data
+
+Use the [audit rules, sources and counts](split_audit_v1.md) unchanged.
+The file named proposed_assignments.csv is now fixed at the [recorded
+checksum](../results/split_audit_v1/checksums.csv). Use identical membership
+across seeds, models and TF-IDF baselines. No CM validation rows in training.
+The input is original processed text, not the normalized matching key.
+
+| Dataset | Train | Validation | Test | Excluded similar groups | Groups with both labels |
+|---|---:|---:|---:|---:|---:|
+| Kaggle | 3,314 | 709 | 711 | 21 | 3 |
+| CM | 2,874 | 381 | 403 | 68 | 7 |
+| THAR | 8,076 | 1,733 | 1,730 | 5 | 1 |
+
+An AI-assisted inspection of masked excerpts and text differences across
+94 groups found punctuation and mention changes, but also changed targets,
+wording and added context. This is not independent human annotation. Of
+the 68 CM groups, 31 spanned source partitions. Exclude all 257 candidate
+rows consistently rather than adjudicate labels or claim every pair is a
+duplicate. Separately exclude the 41 CM rows described in the audit.
+This may underrepresent repeated slogans and ambiguous examples.
+
+## Selection and evaluation
+
+- Per dataset and model: tune 1e-5, 2e-5, 3e-5 and 5e-5 with seeds 101 and
+  202. Start with the 2e-5 pair on Kaggle at seed 101. Pause both after
+  epoch one to inspect recovery, not to change the grid. Resume the same
+  four-epoch schedules. Use AdamW, weight decay 0.01, linear decay after
+  10% warmup, batch size 16, dynamic padding and a shared cap of 256 tokens
+  because of the THAR truncation audit. No threshold search; use argmax.
+- Select the highest validation macro F1 epoch (earliest tie) for each
+  run. Choose the rate with the highest two-seed mean of those scores
+  (lower rate breaks exact ties). Record every one-class validation epoch
+  and count runs with one-class selected checkpoints. Keep them in scores.
+- Retrain from base weights at that rate on seeds 7, 13, 42, 73 and 97,
+  with the same epoch rule. Fit the existing TF-IDF logistic and linear
+  SVM recipes on train only. Lock all choices and verify scoring code on
+  synthetic data before one separate test pass; never select on test.
+- Report mean and sample SD over training seeds. For each dataset use
+  10,000 paired bootstrap draws (seed 42): sample test rows with replacement,
+  using the same row indices for both models and all seeds, and recompute
+  the mean paired macro F1 gap. Report the 2.5th and 97.5th percentiles.
+  These intervals describe row sampling, not training variability.
+- Transfer and mixtures are secondary. Transfer uses the source-selected
+  checkpoint only. Mixtures use training portions only, and select by
+  equal-weight mean validation macro F1 across included sources.
+
+## Running the pilot
+
+Use the cached base revisions in the script. Check membership and tokenizer
+lengths with `.venv/bin/python experiments/check_matched_v2.py`.
+
+    .venv/bin/python -u experiments/matched_v2.py --dataset Kaggle --model mbert --lr 2e-5 --seed 101 --pause-after-epoch
+    .venv/bin/python -u experiments/matched_v2.py --dataset Kaggle --model muril --lr 2e-5 --seed 101 --pause-after-epoch
+
+Replace --pause-after-epoch with --resume to continue. Local runs under
+runs/matched_v2 store configuration, process ID, validation predictions
+and scores. Checkpoints include optimizer, scheduler, trainer step, CPU
+and device random states. Keep the latest and best during training. Stop
+before launching another run if less than 25 GiB remain. Verify outputs
+and review disk use before archiving any completed tuning checkpoints.

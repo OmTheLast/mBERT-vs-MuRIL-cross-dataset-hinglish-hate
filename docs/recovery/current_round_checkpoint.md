@@ -1,5 +1,8 @@
 # Current Recovery Checkpoint
 
+2026-12-12: matched preparation started; see round_20261212_matched.md.
+Next: classify audit candidates, verify hashes and freeze the protocol.
+
 2026-12-01: split audit completed and reproduced. See
 round_20261201_split_audit.md and ../split_audit_v1.md for artifact paths,
 counts and checks. No training or pending jobs. Next: decide the treatment
