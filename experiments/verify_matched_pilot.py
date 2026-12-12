@@ -18,11 +18,11 @@ def verify_predictions(path, dataset):
     return compute_metrics(df.label, df.pred)
 
 
-def verify_checkpoint(path):
+def verify_checkpoint(path, epoch, best_step):
     state = json.loads((path / "trainer_state.json").read_text())
     assert (path / "complete").is_file()
-    assert state["global_step"] == 208 and state["max_steps"] == 832
-    assert state["epoch"] == 1 and state["best_global_step"] == 208
+    assert state["global_step"] == 208 * epoch and state["max_steps"] == 832
+    assert state["epoch"] == epoch and state["best_global_step"] == best_step
     with safe_open(path / "model.safetensors", framework="pt") as tensors:
         assert tensors.get_tensor("classifier.weight").size(0) == 2
     for name in ("optimizer.pt", "scheduler.pt", "mps_rng.pt"):
@@ -37,6 +37,54 @@ def verify_checkpoint(path):
     return state["best_metric"]
 
 
+def verify_run(name):
+    run = RUNS / f"Kaggle_{name}_lr2e-05_seed101"
+    config = json.loads((run / "config.json").read_text())
+    assert config["manifest"] == MANIFEST and config["model"] == name
+    assert config["dataset"] == "Kaggle" and config["seed"] == 101 and config["lr"] == 2e-5
+    pilot = json.loads((run / "paused_1.json").read_text())
+    finished = run / "finished.json"
+    summary = json.loads(finished.read_text()) if finished.exists() else pilot
+    history = summary["history"]
+    epochs = 4 if finished.exists() else 1
+    assert len(history) == epochs and history[0] == pilot["history"][0]
+    best = max(history, key=lambda entry: entry["eval_f1_macro"])
+    step = best["step"]
+    assert step == summary["best_step"]
+    assert (run / f"checkpoint-{step}" / "complete").is_file()
+    score = verify_checkpoint(run / f"checkpoint-{208 * epochs}", epochs, step)
+    assert math.isclose(score, summary["best_validation_f1"])
+    selected = run / f"selected_validation_after_{epochs}.csv"
+    previous = None
+    for epoch, saved in enumerate(history, 1):
+        assert saved["epoch"] == epoch and saved["step"] == epoch * 208
+        path = run / ("selected_validation_after_1.csv" if epoch == 1
+                      else f"validation_step_{saved['step']}.csv")
+        metrics = verify_predictions(path, "Kaggle")
+        for metric in ("accuracy", "precision_positive", "recall_positive", "f1_positive",
+                       "precision_macro", "recall_macro", "f1_macro"):
+            assert math.isclose(metrics[metric], saved["eval_" + metric.replace("positive", "hate")])
+        count = metrics["tp"] + metrics["fp"]
+        assert count == saved["eval_positive_count"]
+        assert saved["eval_collapse"] == int(count in (0, config["validation_rows"]))
+        chosen = saved["step"] == step
+        if chosen:
+            assert selected.read_bytes() == path.read_bytes()
+            assert math.isclose(score, metrics["f1_macro"])
+        current = pd.read_csv(path)
+        changes = {}
+        if previous is not None:
+            # Both files were checked against the same frozen validation order.
+            for label, category in ((1, "tp"), (0, "fp")):
+                rows = current.label == label
+                changes[f"added_{category}"] = int((rows & (current.pred > previous.pred)).sum())
+                changes[f"lost_{category}"] = int((rows & (current.pred < previous.pred)).sum())
+        previous = current
+        yield dict(dataset="Kaggle", model=name, seed=101, learning_rate=2e-5,
+                   epoch=epoch, validation_rows=config["validation_rows"],
+                   collapse=saved["eval_collapse"], **metrics, selected=chosen, **changes)
+
+
 def main():
     out = ROOT / "results/matched_v2"
     baselines = pd.read_csv(out / "baseline_validation.csv")
@@ -46,23 +94,25 @@ def main():
         for key, value in metrics.items():
             assert math.isclose(value, getattr(row, key))
     print("All six baseline validation scores reproduced.")
-    scores = []
-    for name in ("mbert", "muril"):
-        run = RUNS / f"Kaggle_{name}_lr2e-05_seed101"
-        config = json.loads((run / "config.json").read_text())
-        assert config["manifest"] == MANIFEST
-        saved = json.loads((run / "paused_1.json").read_text())["history"][0]
-        metrics = verify_predictions(run / "selected_validation_after_1.csv", "Kaggle")
-        assert math.isclose(metrics["f1_macro"], verify_checkpoint(run / "checkpoint-208"))
-        assert math.isclose(metrics["f1_macro"], saved["eval_f1_macro"])
-        assert math.isclose(metrics["recall_positive"], saved["eval_recall_hate"])
-        assert metrics["tp"] + metrics["fp"] == saved["eval_positive_count"]
-        scores.append(dict(dataset="Kaggle", model=name, seed=101, learning_rate=2e-5,
-                           epoch=1, validation_rows=config["validation_rows"],
-                           collapse=saved["eval_collapse"], **metrics))
+    scores = [row for name in ("mbert", "muril") for row in verify_run(name)]
     table = pd.DataFrame(scores)
     print(table.to_string(index=False))
-    table.to_csv(out / "pilot_epoch1_validation.csv", index=False)
+    if len(table) == 8:
+        table.to_csv(out / "kaggle_lr2e-05_seed101_validation.csv", index=False)
+        # verify_run has already checked each selected file against the same ordered rows.
+        paired = pd.DataFrame()
+        for model in ("mbert", "muril"):
+            path = RUNS / f"Kaggle_{model}_lr2e-05_seed101" / "selected_validation_after_4.csv"
+            decisions = pd.read_csv(path)
+            paired["label"] = decisions.label
+            paired[model] = decisions.pred
+        counts = paired.value_counts(sort=False).rename("rows").reset_index()
+        counts.to_csv(out / "kaggle_lr2e-05_seed101_selected_overlap.csv", index=False)
+        print(counts.to_string(index=False))
+    elif len(table) == 2:
+        table.drop(columns="selected").to_csv(out / "pilot_epoch1_validation.csv", index=False)
+    else:
+        raise RuntimeError("Only one run has finished; not publishing a partial comparison")
 
 
 if __name__ == "__main__":

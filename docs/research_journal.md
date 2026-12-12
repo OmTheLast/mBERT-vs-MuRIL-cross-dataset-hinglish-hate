@@ -1336,3 +1336,42 @@ macro F1 but caught 33 fewer positives than logistic regression. Neither
 the one-class outcome nor the ranking establishes how the selected models
 will perform after tuning. These are validation results, not test scores.
 No final-test predictions were made. Resume both schedules unchanged.
+
+## 2026-12-12: Kaggle matched v2, epochs 2-4
+
+The [fixed protocol](matched_v2_protocol.md) uses the Kaggle Hinglish
+subset (hate vs non-hate), seed 101 and initial learning rate 2e-5 for
+this tuning pair. Training resumed from step 208 of 832 rather than
+restarting the schedule. Each epoch covers 3,314 training comments.
+Validation uses the same 277 positive and 432 negative examples each time.
+
+MuRIL first predicted both classes in epoch 2. Of its 41 positive calls,
+39 were correct (95.1% precision), but it missed 238 of 277 positives.
+In epoch 3 it retained all 39 hits and added 62, with 34 new false alarms.
+In epoch 4 it lost one hit and removed five false alarms. Epoch 4 had
+the highest validation macro F1 (64.2%), while epoch 3 had slightly higher
+positive recall (36.5% vs 36.1%). This is evidence of recovery from
+one-class predictions for one setting, not a general rule about epoch 2.
+More updates and a declining learning rate occurred together; this run
+cannot separate their effects.
+
+| Epoch | mBERT macro F1 | Caught / false alarms | MuRIL macro F1 | Caught / false alarms |
+|---|---:|---:|---:|---:|
+| 1 | **65.7%** | 117 / 49 | 37.9% | 0 / 0 |
+| 2 | 65.2% | 98 / 19 | 51.4% | 39 / 2 |
+| 3 | 64.6% | 122 / 66 | 63.8% | 101 / 36 |
+| 4 | 65.3% | 156 / 112 | **64.2%** | 100 / 31 |
+
+Bold marks the selected epoch for this setting only. The [epoch table](../results/matched_v2/kaggle_lr2e-05_seed101_validation.csv)
+also counts gains and losses relative to the preceding epoch. mBERT's
+fourth epoch found 39 more positives than its first, but with 63 more
+false alarms. Its highest macro F1 came from epoch 1, ahead of MuRIL's
+selected epoch by 1.48 percentage points. This is not a final test gap.
+
+The [paired decisions](../results/matched_v2/kaggle_lr2e-05_seed101_selected_overlap.csv)
+use 1 for hate and 0 for non-hate. Both selected checkpoints caught 95
+positives, only mBERT caught 22, only MuRIL caught five and both missed
+155. Of 432 negatives, both flagged 22, only mBERT flagged 27 and only
+MuRIL flagged nine. No final-test predictions or threshold changes.
+Reproduce locally with `.venv/bin/python experiments/verify_matched_pilot.py`
+while both run directories and baseline predictions remain available.

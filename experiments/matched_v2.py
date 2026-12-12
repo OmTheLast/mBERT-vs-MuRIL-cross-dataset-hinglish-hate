@@ -151,6 +151,14 @@ def tune(args):
 
     def metrics(pred):
         y = pred.predictions.argmax(axis=1)
+        if not np.array_equal(val.label, pred.label_ids):
+            raise ValueError("Validation order changed")
+        # Keep each epoch's decisions even after Trainer rotates the model files.
+        if trainer.is_in_train:
+            path = run / f"validation_step_{trainer.state.global_step}.csv"
+            tmp = path.with_suffix(".tmp")
+            val[["row", "label"]].assign(pred=y).to_csv(tmp, index=False)
+            tmp.replace(path)
         return {**compute_metrics(pred), "collapse": int(len(np.unique(y)) == 1),
                 "positive_count": int(y.sum())}
 

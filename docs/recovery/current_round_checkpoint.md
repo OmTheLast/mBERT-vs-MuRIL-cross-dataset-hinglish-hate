@@ -1,5 +1,14 @@
 # Current Recovery Checkpoint
 
+2026-12-12: Kaggle seed 101 at 2e-5 finished and verified for both models.
+See round_20261212_kaggle_resume.md. Do not resume these completed runs.
+No active jobs. Next proposed step: check storage then repeat at seed 202.
+
+## Earlier checkpoints
+
+2026-12-12: Kaggle continuation starting. See round_20261212_kaggle_resume.md
+for commands and status. Both complete checkpoints at step 208.
+
 2026-12-12: matched v2 splits frozen; all six validation baselines and the
 Kaggle pair at epoch 1/4 verified. No active jobs. No final-test scoring.
 Next: use the two --resume commands in round_20261212_matched.md to continue
