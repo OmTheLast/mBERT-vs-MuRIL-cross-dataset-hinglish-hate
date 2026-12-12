@@ -1375,3 +1375,25 @@ positives, only mBERT caught 22, only MuRIL caught five and both missed
 MuRIL flagged nine. No final-test predictions or threshold changes.
 Reproduce locally with `.venv/bin/python experiments/verify_matched_pilot.py`
 while both run directories and baseline predictions remain available.
+
+## 2026-12-12: Kaggle tuning seed 202 at 2e-5
+
+Under the [matched protocol](matched_v2_protocol.md), seeds 101 and 202
+are for tuning only. Seeds 7, 13, 42, 73 and 97 remain reserved. Same
+3,314 training and 709 validation rows, 256-token limit, four epochs,
+initial rate 2e-5, no change to the classification threshold.
+
+| Epoch | mBERT macro F1 | Caught / false alarms | MuRIL macro F1 | Caught / false alarms |
+|---|---:|---:|---:|---:|
+| 1 | 63.8% | 92 / 19 | 37.9% | 0 / 0 |
+| 2 | 66.0% | 130 / 68 | 64.1% | 98 / 28 |
+| 3 | 65.7% | 141 / 87 | 64.8% | 98 / 22 |
+| 4 | **67.1%** | 139 / 73 | **65.6%** | 115 / 46 |
+
+Both selected epoch four. MuRIL first predicted both classes at epoch
+two on both seeds, but recovered 98 positives here versus 39 at seed 101.
+mBERT's selected epoch moved from one to four. Its selected lead was
+1.48 points at seed 101 and 1.42 at seed 202. The similar gaps do not
+establish statistical reliability. Across the two tuning seeds the mean
+validation macro F1 was 66.38% for mBERT and 64.93% for MuRIL. No test
+rows were scored. All 16 epoch metrics were checked against local predictions.

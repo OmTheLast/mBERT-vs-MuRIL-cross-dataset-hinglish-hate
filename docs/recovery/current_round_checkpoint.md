@@ -1,7 +1,8 @@
 # Current Recovery Checkpoint
 
-Kaggle tuning grid started 2026-12-12. See round_20261212_kaggle_grid.md.
-Next: verify and compact the finished pilot pair before expanding the grid.
+Kaggle tuning grid, 2026-12-12: 2e-5 verified at seeds 101 and 202.
+See round_20261212_kaggle_grid.md for restart instructions. Check
+runs/matched_v2/grid_status.json for the current job and verify the PID.
 
 2026-12-12: Kaggle seed 101 at 2e-5 finished and verified for both models.
 See round_20261212_kaggle_resume.md. Do not resume these completed runs.
