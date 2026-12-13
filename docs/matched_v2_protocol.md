@@ -88,3 +88,36 @@ and removes intermediate checkpoints and restart-only files. Finished runs
 are no longer resumable. Per-row data stays local. Aggregate tables in
 results/matched_v2/kaggle_tuning_{epochs,rates}.csv are provisional until
 all 16 runs are verified. No learning rate is chosen from a partial grid.
+
+## Kaggle source comparison: December 13, 2026
+
+This is a secondary comparison added **after** inspecting Kaggle tuning
+predictions and **before** final testing. The [source audit](source_audit_v2.md)
+is complete. The TSV-only training and all final scoring are pending.
+
+1. Keep the original two-source Kaggle condition and its grid as the primary
+   v2 result. It uses the published sources with project filtering, not the
+   entire unmodified download. Do not overwrite any results or assignments.
+2. Define a second condition by keeping only `source == hate_speech_tsv`
+   within each retained Kaggle partition. Remove 143 training, 25 validation
+   and 38 test list rows. Keep 3,171 / 684 / 673 rows, including the single
+   one-word TSV training row. Do not split again or relabel. Verify and
+   record membership checksums before training. Use separate run paths.
+3. Start both models from the same base revisions, using the original
+   four-rate grid, tuning seeds 101 and 202, schedule and tie rules. Select
+   on the 684 TSV validation rows only. Record one-class epochs, first
+   correct TSV positives, selected rates and the same fixed word probes.
+   Compare with full-training predictions re-scored on the same 684 rows
+   at each rate and epoch. This checks for a change at fixed settings.
+4. After selection, use the five reserved seeds and identical test safeguards
+   above. In the single final scoring pass, retain the original 711-row
+   benchmark and derive its TSV slice from those same predictions. Compare
+   the two training conditions **on the same 673 TSV test rows**, never
+   by subtracting scores on populations of different sizes. Report paired
+   macro F1 changes (TSV-only minus original) per model, the mBERT minus
+   MuRIL gap under each condition, seed variation and paired row intervals.
+   Refit the same TF-IDF baselines on the reduced training pool.
+
+This measures the effect of changing the whole training and selection
+procedure. Removing the list also changes class balance, training size and
+updates per epoch. It does not by itself isolate a causal length mechanism.

@@ -1,0 +1,11 @@
+dataset,split,source,negative,positive
+CM,train,splits/train.csv,1817,1057
+CM,val,splits/val.csv,242,139
+Kaggle,test,hate_speech_tsv,433,240
+Kaggle,test,profanity_list,0,38
+Kaggle,train,hate_speech_tsv,2019,1152
+Kaggle,train,profanity_list,0,143
+Kaggle,val,hate_speech_tsv,432,252
+Kaggle,val,profanity_list,0,25
+THAR,train,youtube_comments,4263,3813
+THAR,val,youtube_comments,914,819

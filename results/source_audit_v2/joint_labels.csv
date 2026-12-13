@@ -1,0 +1,14 @@
+dataset,split,source,single_word,negative,positive
+CM,train,splits/train.csv,False,1816,1057
+CM,train,splits/train.csv,True,1,0
+CM,val,splits/val.csv,False,241,139
+CM,val,splits/val.csv,True,1,0
+Kaggle,test,hate_speech_tsv,False,433,240
+Kaggle,test,profanity_list,True,0,38
+Kaggle,train,hate_speech_tsv,False,2018,1152
+Kaggle,train,hate_speech_tsv,True,1,0
+Kaggle,train,profanity_list,True,0,143
+Kaggle,val,hate_speech_tsv,False,432,252
+Kaggle,val,profanity_list,True,0,25
+THAR,train,youtube_comments,False,4263,3813
+THAR,val,youtube_comments,False,914,819

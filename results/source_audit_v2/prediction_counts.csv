@@ -1,0 +1,7 @@
+model,scope,epochs,one_class,all_negative,all_positive
+mbert,full,32,0,0,0
+mbert,hate_speech_tsv,32,0,0,0
+mbert,profanity_list,32,32,0,32
+muril,full,32,9,9,0
+muril,hate_speech_tsv,32,14,14,0
+muril,profanity_list,32,31,9,22

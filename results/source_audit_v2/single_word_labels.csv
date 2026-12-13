@@ -1,0 +1,13 @@
+dataset,split,single_word,negative,positive
+CM,train,False,1816,1057
+CM,train,True,1,0
+CM,val,False,241,139
+CM,val,True,1,0
+Kaggle,test,False,433,240
+Kaggle,test,True,0,38
+Kaggle,train,False,2018,1152
+Kaggle,train,True,1,143
+Kaggle,val,False,432,252
+Kaggle,val,True,0,25
+THAR,train,False,4263,3813
+THAR,val,False,914,819

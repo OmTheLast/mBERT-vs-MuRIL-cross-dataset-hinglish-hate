@@ -1448,3 +1448,22 @@ the highest rate did not maximize macro F1. The selected MuRIL rate beat
 Use 1e-5 for mBERT and 3e-5 for MuRIL in the subsequent Kaggle final runs.
 This does not determine the rates for CM or THAR. These are tuning data,
 not independent test results or evidence of statistical significance.
+
+## December 13, 2026: distinguishing word-list hits from comment detection
+
+The [source audit](source_audit_v2.md) revises the interpretation of
+the first-positive column above. All 25 one-word validation entries came
+from Kaggle's positive-only profanity list. Excluding them from scoring
+revealed five additional all-negative MuRIL epochs (14/32 instead of
+9/32). Neither 1e-5 run found a positive TSV comment in four epochs.
+At 2e-5, 3e-5 and 5e-5 the first correct TSV flags came in epoch two
+for both seeds. mBERT caught every list entry in all 32 epochs and
+never collapsed on TSV. The preferred rates did not change.
+
+Both models also flagged ordinary words in isolation. Repetition and
+sentence frames show that a strict one-word rule is not enough to explain
+the predictions. The 5e-5 epoch-one weights were unavailable for new
+probes. CM and THAR did not show a comparable list in the available
+training and validation fields. No retraining or test scoring took place.
+The [protocol](matched_v2_protocol.md) retains the original comparison and
+adds a separate, not yet run, TSV-only condition.

@@ -1,5 +1,11 @@
 # Current Recovery Checkpoint
 
+2026-12-13: source diagnostics verified; see round_20261213_source_audit.md
+and ../source_audit_v2.md. Read-only inputs, no training or test scoring.
+No active audit jobs. Next proposed action: derive and checksum TSV-only
+membership and verify separate run paths under ../matched_v2_protocol.md.
+The original Kaggle grid remains complete. No TSV-only runs yet.
+
 2026-12-12: Kaggle matched v2 grid completed and verified. No active jobs.
 See round_20261212_kaggle_grid.md. Do not resume completed jobs.
 Kaggle only: mBERT 1e-5, MuRIL 3e-5. No final seeds or test scores used.
