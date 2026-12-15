@@ -1504,3 +1504,21 @@ moderation. Class balance, training steps and selected epochs also vary.
 [Matched rates](../results/matched_v2/kaggletsv_matched_rates.csv) |
 [Epochs](../results/matched_v2/kaggletsv_matched_epochs.csv) |
 [Probes](../results/matched_v2/kaggletsv_matched_probes.csv)
+
+## December 16, 2026: CM validation tuning
+
+With 2,874 training and 381 validation examples, the highest two-seed
+mean macro F1 for mBERT was 77.01% (5e-5), compared with 76.73% at 3e-5.
+MuRIL selected 2e-5 at 72.36%. Its 3e-5 run with seed 202 reached 77.10%,
+but seed 101 selected all-negative predictions (38.84%) at both 3e-5 and
+5e-5. MuRIL predicted one class in 14/32 epochs, mBERT in 0/32. TF-IDF
+logistic regression scored 72.72% and the linear SVM 74.08%. The best
+individual run would have suggested a different MuRIL setting.
+
+All 16 runs and 64 epoch scores were verified after cleanup. These are
+validation results, not final test scores. Reproduce with:
+
+    .venv/bin/python experiments/kaggle_grid.py --dataset CM --run --compact
+
+[Epochs](../results/matched_v2/cm_tuning_epochs.csv) |
+[Rates](../results/matched_v2/cm_tuning_rates.csv)
