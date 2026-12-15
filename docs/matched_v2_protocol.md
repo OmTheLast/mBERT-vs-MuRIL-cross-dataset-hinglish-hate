@@ -93,7 +93,7 @@ all 16 runs are verified. No learning rate is chosen from a partial grid.
 
 This is a secondary comparison added **after** inspecting Kaggle tuning
 predictions and **before** final testing. The [source audit](source_audit_v2.md)
-is complete. The TSV-only training and all final scoring are pending.
+is complete. TSV-only tuning finished on December 16. Final scoring is separate.
 
 1. Keep the original two-source Kaggle condition and its grid as the primary
    v2 result. It uses the published sources with project filtering, not the
@@ -121,3 +121,19 @@ is complete. The TSV-only training and all final scoring are pending.
 This measures the effect of changing the whole training and selection
 procedure. Removing the list also changes class balance, training size and
 updates per epoch. It does not by itself isolate a causal length mechanism.
+
+### Reproduce TSV tuning
+
+Use the project Python environment from the repository root. Check free
+disk space and confirm no grid is active before starting training.
+
+    .venv/bin/python experiments/check_kaggle_tsv.py
+    .venv/bin/python experiments/kaggle_grid.py --dataset KaggleTSV --run --compact
+    .venv/bin/python experiments/matched_v2_baselines.py --tsv-only
+    .venv/bin/python experiments/probe_kaggle_words.py --tsv-only
+    .venv/bin/python experiments/probe_kaggle_words.py --mbert-3e
+    .venv/bin/python experiments/probe_kaggle_words.py --mbert-3e --tsv-only
+    .venv/bin/python experiments/compare_kaggle_sources.py
+
+The comparison requires the original grid and source audit. The two
+additional mBERT probes at 3e-5 were added after TSV-only rate selection.

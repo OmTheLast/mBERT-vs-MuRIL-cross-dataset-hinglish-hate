@@ -1467,3 +1467,40 @@ probes. CM and THAR did not show a comparable list in the available
 training and validation fields. No retraining or test scoring took place.
 The [protocol](matched_v2_protocol.md) retains the original comparison and
 adds a separate, not yet run, TSV-only condition.
+
+## December 16, 2026: retraining without the Kaggle word list
+
+All 16 TSV-only tuning runs were verified against saved validation
+predictions after cleanup. This comparison uses **the same 684 comments**
+for both training conditions, including epoch selection. Scores are mean
+validation macro F1 (%) across tuning seeds 101 and 202. Each cell shows
+training with both sources / training with TSV only.
+
+| Rate | mBERT | MuRIL |
+|---|---:|---:|
+| 1e-5 | 65.53 / 63.34 | 38.71 / 38.71 |
+| 2e-5 | 63.87 / 63.62 | 61.62 / 58.35 |
+| 3e-5 | 64.19 / 65.00 | 62.49 / 61.86 |
+| 5e-5 | 62.28 / 64.50 | 60.13 / 49.77 |
+
+Both TSV-only models selected 3e-5. The original grid remains unchanged.
+TF-IDF logistic regression and SVM scored 61.73% and 60.36% on TSV-only
+validation. mBERT one-class epochs increased from 0 to 1 of 32 and MuRIL
+from 14 to 22 of 32. At 2e-5, MuRIL first caught positive comments at
+epoch four instead of two in both seeds. At 3e-5 it still did so in epoch
+two. At 5e-5, one TSV-only MuRIL seed never caught a positive comment.
+
+On the eight original probe configurations, both-source checkpoints
+flagged 40/40 ordinary isolated words each. TSV-only checkpoints flagged
+0/40 each. Both-source checkpoints flagged all 25 isolated list words;
+TSV-only checkpoints flagged none. A follow-up at mBERT's new rate, 3e-5,
+found 40 and 39 ordinary flags before versus zero in both seeds after.
+At 3e-5 both models also detected positive comments, so the probe change
+there cannot be explained by predicting only negatives on validation.
+The words are repeated across runs, not independent observations. This
+supports a training-source effect on this probe, not guaranteed better
+moderation. Class balance, training steps and selected epochs also vary.
+
+[Matched rates](../results/matched_v2/kaggletsv_matched_rates.csv) |
+[Epochs](../results/matched_v2/kaggletsv_matched_epochs.csv) |
+[Probes](../results/matched_v2/kaggletsv_matched_probes.csv)
