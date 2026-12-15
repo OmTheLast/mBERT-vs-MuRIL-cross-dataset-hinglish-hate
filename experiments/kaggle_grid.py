@@ -1,4 +1,4 @@
-"""Run and verify the frozen Kaggle tuning grid. Test and final seeds are out of scope."""
+"""Run one frozen tuning grid. Test and final seeds are out of scope."""
 import argparse
 import json
 import os
@@ -9,7 +9,7 @@ import sys
 
 import pandas as pd
 
-from matched_v2 import RUNS, ROOT, RATES, SEEDS, save_json
+from matched_v2 import CONDITIONS, RUNS, ROOT, RATES, SEEDS, save_json
 from verify_matched_pilot import verify_run
 
 
@@ -18,15 +18,15 @@ GRID = [(model, rate, seed) for rate in (2e-5, 3e-5, 5e-5, 1e-5)
         for seed in SEEDS for model in ("muril", "mbert")]
 
 
-def folder(model, rate, seed):
-    return RUNS / f"Kaggle_{model}_lr{rate:g}_seed{seed}"
+def folder(model, rate, seed, dataset):
+    return RUNS / f"{dataset}_{model}_lr{rate:g}_seed{seed}"
 
 
-def compact(run, step):
+def compact(run, step, last):
     """Keep selected and final weights. Never touch an unfinished run."""
     if not (run / "finished.json").is_file() or run.is_symlink() or run.parent != RUNS:
         raise ValueError(f"Unsafe run path: {run}")
-    keep = {f"checkpoint-{step}", "checkpoint-832"}
+    keep = {f"checkpoint-{step}", f"checkpoint-{last}"}
     for name in keep:
         path = run / name
         if path.is_symlink() or not (path / "model.safetensors").is_file():
@@ -53,12 +53,12 @@ def verify(job, cleanup):
     rows = list(verify_run(*job))
     if len(rows) != 4:
         raise ValueError("Four verified validation epochs required")
-    selected = next(r for r in rows if r["selected"])
     for row in rows:
         row["seed_role"] = "tuning"
     save_json(run / "verified_validation.json", rows)
     if cleanup:
-        compact(run, selected["epoch"] * 208)
+        done = json.loads((run / "finished.json").read_text())
+        compact(run, done["best_step"], done["history"][-1]["step"])
     return rows
 
 
@@ -77,7 +77,7 @@ def report(rows):
         # Grouping sorts rates ascending, so idxmax resolves exact ties to lower rates.
         summary.loc[summary.groupby("model").mean_macro_f1.idxmax(), "chosen_rate"] = True
     for frame, name in ((table, "epochs"), (summary, "rates")):
-        path = OUT / f"kaggle_tuning_{name}.csv"
+        path = OUT / f"{table.dataset.iloc[0].lower()}_tuning_{name}.csv"
         temp = path.with_suffix(".tmp")
         frame.to_csv(temp, index=False)
         temp.replace(path)
@@ -86,6 +86,7 @@ def report(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=CONDITIONS, default="Kaggle")
     parser.add_argument("--run", action="store_true", help="Train missing jobs and resume interrupted jobs")
     parser.add_argument("--compact", action="store_true", help="Release restart files after verification")
     args = parser.parse_args()
@@ -93,7 +94,10 @@ def main():
         raise ValueError("Protocol rates changed")
     rows = []
     pending = []
-    for job in GRID:
+    status_file = RUNS / ("grid_status.json" if args.dataset == "Kaggle"
+                          else f"{args.dataset}_grid_status.json")
+    for params in GRID:
+        job = (*params, args.dataset)
         if (folder(*job) / "finished.json").is_file():
             rows.extend(verify(job, args.compact))
         else:
@@ -102,17 +106,17 @@ def main():
     if not args.run:
         return
     for job in pending:
-        model, rate, seed = job
+        model, rate, seed, dataset = job
         run = folder(*job)
         run.mkdir(exist_ok=True, parents=True)
         cmd = [sys.executable, "-u", str(Path(__file__).with_name("matched_v2.py")),
-               "--dataset", "Kaggle", "--model", model, "--lr", str(rate), "--seed", str(seed),
+               "--dataset", dataset, "--model", model, "--lr", str(rate), "--seed", str(seed),
                "--resume"]
         status = dict(job=run.name, grid_pid=os.getpid(), verified=len(rows)//4, command=cmd)
-        save_json(RUNS / "grid_status.json", dict(status, state="launching"))
+        save_json(status_file, dict(status, state="launching"))
         with (run / "training.log").open("a") as log, subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
-            save_json(RUNS / "grid_status.json", dict(status, state="running", pid=proc.pid))
+            save_json(status_file, dict(status, state="running", pid=proc.pid))
             print("Running", run.name, proc.pid, flush=True)
             for line in proc.stdout:
                 log.write(line)
@@ -120,11 +124,11 @@ def main():
                 if line.startswith(("{'eval_loss'", "Recovery checkpoint", "Resuming from")):
                     print(line.strip(), flush=True)
             if proc.wait():
-                save_json(RUNS / "grid_status.json", dict(status, state="failed"))
+                save_json(status_file, dict(status, state="failed"))
                 raise RuntimeError(f"Check {run.name}/training.log")
         rows.extend(verify(job, args.compact))
         report(rows)
-        save_json(RUNS / "grid_status.json", dict(status, state="verified", verified=len(rows)//4))
+        save_json(status_file, dict(status, state="verified", verified=len(rows)//4))
 
 
 if __name__ == "__main__":

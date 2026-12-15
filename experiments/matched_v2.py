@@ -31,13 +31,17 @@ FINAL_SEEDS = (7, 13, 42, 73, 97)
 if set(SEEDS) & set(FINAL_SEEDS):
     raise ValueError("Tuning and final seeds must be disjoint")
 MANIFEST = "cc027e69f0c42494ce46a2cec83f3f6ad87d34e16cf9bc82ee678e5e40b1a9e7"
+TSV = "KaggleTSV"
+CONDITIONS = (*FILES, TSV)
+LOCK = ROOT / "results/matched_v2/kaggle_tsv_membership.csv"
 
 
-def development(dataset):
+def membership(dataset):
+    source_name = "Kaggle" if dataset == TSV else dataset
     with (ROOT / "results/split_audit_v1/checksums.csv").open() as f:
         checks = {r["file"]: r["sha256"] for r in csv.DictReader(f)}
     manifest = DATA / "split_audit_v1/proposed_assignments.csv"
-    source = DATA / FILES[dataset]
+    source = DATA / FILES[source_name]
     if checks[manifest.name] != MANIFEST:
         raise ValueError("Unexpected assignment version")
     for path in (manifest, source):
@@ -47,7 +51,27 @@ def development(dataset):
     kept = m[m.status == "retained"]
     if not kept.cluster.is_unique or set(kept.split) != {"train", "val", "test"}:
         raise ValueError("Invalid partition or repeated cluster")
-    dev = kept[(kept.dataset == dataset) & kept.split.isin(["train", "val"])].copy()
+    rows = kept[kept.dataset == source_name].copy()
+    if dataset == TSV:
+        origins = pd.read_csv(source, usecols=["source"]).source.iloc[rows.row]
+        rows = rows.loc[origins.eq("hate_speech_tsv").to_numpy()]
+    return rows, source
+
+
+def membership_table(rows):
+    records = []
+    for split in ("train", "val", "test"):
+        ids = rows.loc[rows.split == split, "row"]
+        digest = hashlib.sha256("".join(f"{i}\n" for i in ids).encode()).hexdigest()
+        records.append(dict(split=split, rows=len(ids), sha256=digest))
+    return pd.DataFrame(records)
+
+
+def development(dataset):
+    rows, source = membership(dataset)
+    if dataset == TSV and not membership_table(rows).equals(pd.read_csv(LOCK)):
+        raise ValueError("Changed TSV membership")
+    dev = rows[rows.split.isin(["train", "val"])].copy()
     original = pd.read_csv(source, dtype=str, keep_default_na=False).iloc[dev.row]
     if not np.array_equal(original.label.astype(int), dev.label):
         raise ValueError("Label alignment failure")
@@ -190,7 +214,7 @@ def tune(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dataset", choices=FILES, required=True)
+    p.add_argument("--dataset", choices=CONDITIONS, required=True)
     p.add_argument("--model", choices=MODEL_CHECKPOINTS, required=True)
     p.add_argument("--lr", type=float, choices=RATES, required=True)
     p.add_argument("--seed", type=int, choices=SEEDS, required=True)

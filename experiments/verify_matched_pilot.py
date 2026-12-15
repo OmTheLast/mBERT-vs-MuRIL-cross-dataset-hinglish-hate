@@ -18,10 +18,10 @@ def verify_predictions(path, dataset):
     return compute_metrics(df.label, df.pred)
 
 
-def verify_checkpoint(path, epoch, best_step, archived=False):
+def verify_checkpoint(path, epoch, best_step, steps, archived=False):
     state = json.loads((path / "trainer_state.json").read_text())
     assert archived or (path / "complete").is_file()
-    assert state["global_step"] == 208 * epoch and state["max_steps"] == 832
+    assert state["global_step"] == steps * epoch and state["max_steps"] == steps * 4
     assert state["epoch"] == epoch and state["best_global_step"] == best_step
     with safe_open(path / "model.safetensors", framework="pt") as tensors:
         assert tensors.get_tensor("classifier.weight").size(0) == 2
@@ -39,11 +39,15 @@ def verify_checkpoint(path, epoch, best_step, archived=False):
     return state["best_metric"]
 
 
-def verify_run(name, lr=2e-5, seed=101):
-    run = RUNS / f"Kaggle_{name}_lr{lr:g}_seed{seed}"
+def verify_run(name, lr=2e-5, seed=101, dataset="Kaggle"):
+    run = RUNS / f"{dataset}_{name}_lr{lr:g}_seed{seed}"
     config = json.loads((run / "config.json").read_text())
     assert config["manifest"] == MANIFEST and config["model"] == name
-    assert config["dataset"] == "Kaggle" and config["seed"] == seed and config["lr"] == lr
+    assert config["dataset"] == dataset and config["seed"] == seed and config["lr"] == lr
+    train, val = development(dataset)
+    assert (len(train), len(val)) == (config["train_rows"], config["validation_rows"])
+    assert config["batch_size"] == 16 and config["epochs"] == 4
+    steps = math.ceil(len(train) / config["batch_size"])
     assert seed in SEEDS and lr in RATES and config["revision"] == REVISIONS[name]
     assert config.get("seed_role") == "tuning" or (seed == 101 and lr == 2e-5)
     pilot_path = run / "paused_1.json"
@@ -61,15 +65,15 @@ def verify_run(name, lr=2e-5, seed=101):
     assert archived or (chosen_path / "complete").is_file()
     with safe_open(chosen_path / "model.safetensors", framework="pt") as tensors:
         assert tensors.get_tensor("classifier.weight").size(0) == 2
-    score = verify_checkpoint(run / f"checkpoint-{208 * epochs}", epochs, step, archived)
+    score = verify_checkpoint(run / f"checkpoint-{steps * epochs}", epochs, step, steps, archived)
     assert math.isclose(score, summary["best_validation_f1"])
     selected = run / f"selected_validation_after_{epochs}.csv"
     previous = None
     for epoch, saved in enumerate(history, 1):
-        assert saved["epoch"] == epoch and saved["step"] == epoch * 208
+        assert saved["epoch"] == epoch and saved["step"] == epoch * steps
         path = run / ("selected_validation_after_1.csv" if epoch == 1 and pilot
                       else f"validation_step_{saved['step']}.csv")
-        metrics = verify_predictions(path, "Kaggle")
+        metrics = verify_predictions(path, dataset)
         for metric in ("accuracy", "precision_positive", "recall_positive", "f1_positive",
                        "precision_macro", "recall_macro", "f1_macro"):
             assert math.isclose(metrics[metric], saved["eval_" + metric.replace("positive", "hate")])
@@ -89,7 +93,7 @@ def verify_run(name, lr=2e-5, seed=101):
                 changes[f"added_{category}"] = int((rows & (current.pred > previous.pred)).sum())
                 changes[f"lost_{category}"] = int((rows & (current.pred < previous.pred)).sum())
         previous = current
-        yield dict(dataset="Kaggle", model=name, seed=seed, learning_rate=lr,
+        yield dict(dataset=dataset, model=name, seed=seed, learning_rate=lr,
                    epoch=epoch, validation_rows=config["validation_rows"],
                    collapse=saved["eval_collapse"], **metrics, selected=chosen, **changes)
 
