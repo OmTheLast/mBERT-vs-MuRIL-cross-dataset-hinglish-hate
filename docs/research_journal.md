@@ -1608,3 +1608,15 @@ These results do not isolate script from topic, data size or label policy.
 
 [All 40 validation epochs](../results/matched_v2/thar_final_validation.csv) were verified after cleanup.
 No test predictions were used to select checkpoints.
+
+## December 17, 2026: KaggleTSV final training, validation only
+
+Without list entries, mean validation macro F1 was 65.03% for mBERT
+(sample SD 0.82 points) and 52.66% for MuRIL (SD 12.80). MuRIL selected
+all-negative checkpoints for seeds 7 and 73 and made one-class predictions
+in 13/20 epochs. mBERT did so in 0/20. The two-source Kaggle validation
+set includes extra list entries, so the two sets of validation means do
+not estimate the effect of removing the list on identical comments.
+
+[All 40 validation epochs](../results/matched_v2/kaggletsv_final_validation.csv) were verified after cleanup.
+No test predictions were used to select checkpoints.
