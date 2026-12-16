@@ -171,3 +171,28 @@ is retained after verification, along with every epoch's validation
 predictions and scores. Final seeds never determine a new learning rate.
 The training runner does not evaluate on test. The original benchmark and
 its TSV-only comparison share rows and are not independent datasets.
+
+## Test scoring lock, December 17
+
+The [selection manifest](../results/matched_v2/final_selections.csv) pins
+each selected step, seed, rate and SHA-256 hashes of the local weights,
+tokenizer and configuration. This is a record of these fits, not a
+promise that rerunning training will give byte-identical weights.
+
+    .venv/bin/python experiments/paired_macro_f1.py
+    .venv/bin/python experiments/final_evaluation.py check
+    .venv/bin/python experiments/final_evaluation.py lock
+    .venv/bin/python experiments/final_evaluation.py score
+    .venv/bin/python experiments/final_evaluation.py report
+
+The lock command is for the initial freeze only; it refuses to overwrite
+an existing manifest. Score verifies all fits against the lock and uses
+local CPU inference in evaluation mode. Refit both TF-IDF models per
+condition on training only at random state 101. Run a single scoring
+process. If interrupted, resume with score; it checks and reuses complete
+prediction files. Once complete, use only report. Each file stays under
+`runs/matched_v2/final_test`. The shared 673-row comparison subsets saved
+two-source Kaggle decisions, without running those models a second time.
+The reporting script reads cached predictions, not model weights. Keep
+all seeds, including one-class outputs. Intervals are paired across rows
+and conditional on the five fits. No correction for multiple comparisons.
