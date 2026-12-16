@@ -1572,3 +1572,15 @@ advantage on unseen data.
 Recheck completed local runs without training:
 
     .venv/bin/python experiments/kaggle_grid.py --dataset THAR
+
+## 2026-12-16: Kaggle final training, validation only
+
+Mean validation macro F1 was 66.68% for mBERT and 58.37% for MuRIL.
+MuRIL at seed 7 initially flagged only the 25 list entries. At seed 13
+its validation flags went from 0 to 696 of 709 to 0 and 0. The earliest
+best epoch was the first. The resulting all-negative checkpoint remains
+in the comparison. All five mBERT selections predicted both classes.
+
+[All 40 validation epochs](../results/matched_v2/kaggle_final_validation.csv) for seeds 7, 13, 42, 73 and 97
+were checked after cleanup. Each run retained its best validation
+checkpoint. No test scores informed these choices.
