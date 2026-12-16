@@ -1584,3 +1584,15 @@ in the comparison. All five mBERT selections predicted both classes.
 [All 40 validation epochs](../results/matched_v2/kaggle_final_validation.csv) for seeds 7, 13, 42, 73 and 97
 were checked after cleanup. Each run retained its best validation
 checkpoint. No test scores informed these choices.
+
+## December 16, 2026: CM final training, validation only
+
+On the 381 CM validation rows, mBERT had a higher macro F1 for four
+of five seeds, yet its mean was 68.51% (sample SD 16.63 points) versus
+73.40% for MuRIL (SD 1.52). mBERT seed 73 predicted only negatives in
+all four epochs; the tie rule kept epoch one. MuRIL seed 42 resumed from
+step 100, detected 0, 55, 93 and 81 of 139 positives over the four epochs,
+and selected epoch three. No run was excluded.
+
+[All 40 validation epochs](../results/matched_v2/cm_final_validation.csv) were verified after cleanup.
+No test predictions were used to select checkpoints.
