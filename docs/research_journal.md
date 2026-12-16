@@ -1620,3 +1620,37 @@ not estimate the effect of removing the list on identical comments.
 
 [All 40 validation epochs](../results/matched_v2/kaggletsv_final_validation.csv) were verified after cleanup.
 No test predictions were used to select checkpoints.
+
+## December 17, 2026: Held-out test results across five seeds
+
+The selection lock was published at 743cd43 before inference. One test pass
+produced 40 transformer and eight baseline prediction files. The tables
+below use every seed. Scores are mean macro F1 in percent, with sample SD
+in points. The gap is mBERT minus MuRIL, with a 95% paired row bootstrap
+interval (10,000 draws). Each interval holds the five trained pairs fixed;
+it does not include the uncertainty of training again.
+
+| Training / evaluation | Rows | mBERT | MuRIL | Gap [interval] |
+|---|---:|---:|---:|---:|
+| Kaggle | 711 | 69.80 +/- 0.95 | 59.05 +/- 13.16 | +10.75 [8.56, 13.01] |
+| CM | 403 | 69.65 +/- 17.09 | 75.35 +/- 2.52 | -5.70 [-8.85, -2.55] |
+| THAR | 1,730 | 74.81 +/- 0.28 | 76.70 +/- 0.75 | -1.89 [-3.08, -0.71] |
+| Kaggle with list / TSV | 673 | 66.16 +/- 1.41 | 55.32 +/- 10.96 | +10.85 [8.37, 13.31] |
+| Kaggle TSV / TSV | 673 | 66.79 +/- 1.43 | 53.24 +/- 13.04 | +13.55 [11.19, 15.90] |
+
+CM illustrates why averages and variation both matter. mBERT scored higher
+in four pairs but at seed 73 predicted no positives and scored 39.22%.
+Excluding that pair would reverse the ranking (77.26% versus 75.01%),
+a sensitivity check only. The reported mean keeps it. Linear SVM reached
+75.22%. On THAR all five pairs favored MuRIL. Kaggle MuRIL seed 13 and
+TSV-only MuRIL seeds 7 and 73 also predicted only negatives.
+
+On identical TSV rows, removing the list changed mBERT's mean by +0.62
+points [-1.07, 2.41] and MuRIL's by -2.08 [-3.36, -0.82]. The same
+test rows were used for both training conditions. These are changes in
+the full procedure, not an isolated effect of length. Avoiding false
+alarms on ordinary isolated words did not guarantee improved comment scores.
+
+[Per-run results](../results/matched_v2/final_test_per_run.csv) |
+[Means and baselines](../results/matched_v2/final_test_summary.csv) |
+[Paired intervals](../results/matched_v2/final_test_paired.csv)
