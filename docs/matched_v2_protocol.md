@@ -137,3 +137,13 @@ disk space and confirm no grid is active before starting training.
 
 The comparison requires the original grid and source audit. The two
 additional mBERT probes at 3e-5 were added after TSV-only rate selection.
+
+### THAR memory adjustment, December 16
+
+The first MuRIL 2e-5 seed 101 attempt stopped after step 300, before any
+validation scores, when MPS ran out of memory. Restart from the same seed.
+For both THAR models, pad each batch to the next multiple of 32 tokens,
+with the same 256-token cap and attention masks. Release unused MPS cache
+every 50 steps. Keep batch size, data order settings and the optimizer
+schedule unchanged. Apply the same padding in THAR final training. No
+completed scores are discarded. Padding can affect stochastic training.

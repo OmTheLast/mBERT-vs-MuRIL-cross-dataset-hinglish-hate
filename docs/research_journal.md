@@ -1522,3 +1522,17 @@ validation results, not final test scores. Reproduce with:
 
 [Epochs](../results/matched_v2/cm_tuning_epochs.csv) |
 [Rates](../results/matched_v2/cm_tuning_rates.csv)
+
+## December 16, 2026: THAR interim validation results
+
+Twelve of 16 tuning runs are complete. The 48 saved epochs cover 2e-5,
+3e-5 and 5e-5 for both models and both tuning seeds. The first attempt
+stopped before validation due to GPU memory pressure. After the
+[padding adjustment](matched_v2_protocol.md#thar-memory-adjustment-december-16),
+the full input checks found no change in unmasked training or validation
+tokens for either tokenizer. The failed attempt contributed no scores.
+The four 1e-5 runs remain pending. No learning rate has been selected
+for THAR and no final test results are reported here.
+
+[Interim epochs](../results/matched_v2/thar_tuning_epochs.csv) |
+[Interim rates](../results/matched_v2/thar_tuning_rates.csv)

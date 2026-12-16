@@ -106,6 +106,8 @@ class Progress(TrainerCallback):
         self.pause = pause
 
     def on_step_end(self, args, state, control, **kwargs):
+        if args.device.type == "mps" and state.global_step % 50 == 0:
+            torch.mps.empty_cache()
         if state.global_step % 100 == 0:
             control.should_save = True
 
@@ -148,6 +150,9 @@ def tune(args):
                   train_rows=len(train), validation_rows=len(val), batch_size=16,
                   warmup_ratio=0.1, weight_decay=0.01, torch=str(torch.__version__),
                   transformers=transformers.__version__)
+    # Limit the number of sequence shapes cached by MPS on long THAR batches.
+    if args.dataset == "THAR":
+        config["pad_to_multiple_of"] = 32
     print(json.dumps(config), flush=True)
     record = run / "config.json"
     resume = None
@@ -194,7 +199,8 @@ def tune(args):
 
     trainer = RecoverableTrainer(model=model, args=settings, train_dataset=encode(train, tok),
                                  eval_dataset=encode(val, tok), compute_metrics=metrics,
-                                 data_collator=DataCollatorWithPadding(tok),
+                                 data_collator=DataCollatorWithPadding(
+                                     tok, pad_to_multiple_of=config.get("pad_to_multiple_of")),
                                  callbacks=[Progress(args.pause_after_epoch)])
     trainer.train(resume_from_checkpoint=resume)
     history = [r for r in trainer.state.log_history if "eval_f1_macro" in r]
