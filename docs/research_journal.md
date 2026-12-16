@@ -1678,3 +1678,16 @@ use different original comments. A stable mean can hide changed decisions.
 
 [Coverage](../results/matched_v2/thar_conversion_coverage.csv) |
 [Scores and truncation](../results/matched_v2/thar_script_contrast.csv)
+
+## December 17, 2026: Working paper draft
+
+The revised paper separates five-seed held-out results from the earlier
+selection-set, transfer, training-mixture and threshold experiments.
+The paired-seed figure shows all runs, including the all-negative
+checkpoints. The draft also reports the word-list comparison and the
+limitations of the automatic THAR script conversions.
+
+The manuscript checker matched 43 rows against saved tables, resolved
+citations and cross-references and checked three figures. The existing
+LaTeX source compiled successfully in the editor. This is a research
+draft, not a submission or publication.

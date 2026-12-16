@@ -14,30 +14,27 @@
 \title{Cross-Dataset Evaluation of mBERT and MuRIL for\\
 Hinglish and Hindi-English Harmful Speech Detection}
 \author{Om Patnaik\\\small Independent Researcher}
-\date{November 16, 2026}
+\date{Working paper draft, December 17, 2026}
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Hindi-English harmful-speech datasets differ in script, topic, platform,
-and annotation policy. We compare multilingual BERT (mBERT) and
-Indian-language-focused MuRIL across a Kaggle Hinglish hate subset,
-CM code-mixed offensive tweets, and THAR targeted religious hate.
-Across three seeds, matched macro F1 is $67.5\pm2.1$ versus $58.1\pm5.7$
-on Kaggle, $77.7\pm1.9$ versus $76.1\pm2.3$ on CM, and $74.7\pm0.1$
-versus $76.5\pm1.3$ on THAR for mBERT and MuRIL, respectively.
-The reported matched evaluation splits also select the best epoch;
-these are selection-set scores rather than untouched final-test estimates.
-Exploratory single-seed experiments reveal large transfer gaps,
-competitive TF-IDF baselines, and mixture-dependent training failures.
-MuRIL predicts only the negative class under two mixtures at the default
-threshold, but not under the other two. Threshold diagnostics distinguish
-compressed positive scores from nearly constant predictions.
-Neither model has the highest observed score in every dataset condition.
-The study does not isolate causal effects of script or label policy,
-and the small CM and THAR differences are not established as statistically
-reliable. The results support dataset-specific evaluation and cautious
-interpretation of cross-dataset model comparisons.
+How much does the ranking of two harmful-speech classifiers depend on
+the training run and the source of the examples? We compare multilingual
+BERT (mBERT) and MuRIL on three Hindi-English collections. We choose
+learning rates and epochs on validation data and evaluate five fresh
+fits per model on fixed test rows. Mean macro F1 for mBERT versus MuRIL
+is 69.80 versus 59.05 on Kaggle hate, 69.65 versus 75.35 on CM offense,
+and 74.81 versus 76.70 on THAR religious hate. On CM, mBERT scores higher
+in four training pairs but predicts only negatives in the fifth, reversing
+the mean ranking. On Kaggle, a positive-only word list masks five epochs
+of all-negative predictions on comments. Removing the list eliminates
+flags on 40 ordinary isolated words in eight paired tuning configurations,
+without a consistent improvement on held-out comments. In a separate THAR
+probe, converting Devanagari to Latin changes 19.4\% of mBERT decisions
+despite little change in aggregate F1. These findings show why a model
+comparison needs both run-level results and checks on the examples
+that drive the score.
 \end{abstract}
 
 \section{Introduction}
@@ -55,12 +52,13 @@ transfer, and whether combining training sources improves robustness.
 We use \emph{harmful speech} as an umbrella term; the source labels hate,
 offensive, and AntiReligion remain distinct tasks.
 
-The contributions are a three-seed matched comparison, a single-seed
-cross-dataset comparison against lexical baselines, and four exploratory
-training mixtures with prediction and threshold diagnostics. We separate
-measured outcomes from possible explanations. Our experiments compare
-existing models; they do not introduce a new architecture or identify
-which dataset property causes a change in ranking.
+We distinguish two stages. Early experiments examined transfer, training
+mixtures and thresholds, but reused evaluation scores for epoch selection.
+The primary comparison here separates validation from testing and retains
+failed training runs. Two secondary analyses ask whether a source-specific
+word list affects predictions and how often decisions change after
+automatic script conversion. Neither probe establishes why a model
+performs better on a particular dataset.
 
 \section{Related Work}
 BERT introduced bidirectional Transformer pretraining for language
@@ -131,7 +129,220 @@ A separate 79-row probe was used during early debugging. Its provenance
 is uncertain, and its duplicate rows and broad labels limit interpretation.
 It is excluded from the primary tables and conclusions.
 
-\section{Experimental Method}
+\section{Matched evaluation with separate validation and test data}
+\subsection{Partitions and leakage checks}
+We matched normalized text after case folding, removing URLs, mentions
+and punctuation, and collapsing spaces. We grouped matching strings
+and linked pairs with Jaccard similarity of at least 0.90 over sets of
+five-character substrings. We excluded 257 rows in 94 groups with
+non-identical texts and 41 additional duplicate or conflicting CM rows.
+No group linked two collections under these rules. This does not exclude
+paraphrases. We kept the original processed inputs for classification,
+preserved CM's source partitions and fixed the Kaggle and THAR splits
+across all seeds. Table~\ref{tab:lock} gives the resulting counts.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+Condition & Train & Validation & Test & mBERT rate & MuRIL rate\\
+\midrule
+Kaggle & 3,314 & 709 & 711 & 1 & 3\\
+CM & 2,874 & 381 & 403 & 5 & 2\\
+THAR & 8,076 & 1,733 & 1,730 & 1 & 2\\
+Kaggle TSV only & 3,171 & 684 & 673 & 3 & 3\\
+\bottomrule
+\end{tabular}
+\caption{Fixed partitions and validation-selected learning rates in units
+of $10^{-5}$. The last row is a subset of Kaggle, not a fourth corpus.}
+\label{tab:lock}
+\end{table}
+
+\subsection{Equal tuning budgets}
+We fine-tuned \texttt{bert-base-multilingual-cased} and
+\texttt{google/muril-base-cased} with PyTorch and Transformers on Apple
+Silicon. Each fit used four epochs, batch size 16, AdamW with weight
+decay 0.01, 10\% warmup, linear decay and dynamic padding. A 128-token
+limit would have truncated 4.94\% of THAR development inputs for mBERT
+and 3.09\% for MuRIL. At the common 256-token limit these rates fell
+to 1.36\% and 0.75\%. After a memory failure before the first THAR
+validation pass, we restarted that seed and padded both models' THAR
+batches to multiples of 32 without changing unmasked tokens.
+
+For each model and condition, we tried $\{1,2,3,5\}\times10^{-5}$ with
+seeds 101 and 202. We selected the epoch with highest validation macro
+F1 in each fit (earliest tie), then the learning rate with the highest
+mean across these two seeds (lower rate on a tie). We started again
+from base weights at the selected rate with seeds 7, 13, 42, 73 and 97,
+using the same validation rule. All 40 selected models, including
+one-class outputs, entered a single locked test pass. The held-out rows
+did not guide selection in this protocol, but the collections had been
+studied in the earlier experiments. These are not newly collected data.
+
+\subsection{Metrics and comparisons}
+Macro F1 averages the F1 scores of both labels. Positive recall is the
+fraction of annotated positives detected. We use the larger class logit,
+without threshold tuning. Lexical baselines use word unigram and bigram
+TF-IDF with class-balanced logistic regression or a linear support vector
+machine (SVM), fit on the same training rows.
+
+Our primary contrast is the five-seed mean difference in test macro F1
+(mBERT minus MuRIL) within each of the three collections. We report
+sample standard deviations across seeds separately from paired bootstrap
+intervals. In each of 10,000 draws (seed 42), we sample test rows with
+replacement, use the same indices for all ten predictions per row and
+recompute the mean difference. We take the 2.5th and 97.5th percentiles.
+These intervals condition on the fitted models; they do not account for
+new training runs, related comments or multiple comparisons.
+
+\section{Held-out results}
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Dataset & mBERT & MuRIL & Gap & 95\% row interval\\
+\midrule
+Kaggle & $69.80\pm0.95$ & $59.05\pm13.16$ & $10.75$ & $[8.56,13.01]$\\
+CM & $69.65\pm17.09$ & $75.35\pm2.52$ & $-5.70$ & $[-8.85,-2.55]$\\
+THAR & $74.81\pm0.28$ & $76.70\pm0.75$ & $-1.89$ & $[-3.08,-0.71]$\\
+\bottomrule
+\end{tabular}
+\caption{Primary test macro F1 in percent, mean $\pm$ sample SD across
+five seeds. Positive gaps favor mBERT. Differences use unrounded scores.}
+\label{tab:final}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/final_seed_pairs.png}
+\caption{Test macro F1 for the same five training seeds per model.
+The long lines on Kaggle and CM mark pairs where one model predicted
+only negatives. Each line compares models on exactly the same test rows.}
+\label{fig:seeds}
+\end{figure}
+
+Table~\ref{tab:final} and Figure~\ref{fig:seeds} tell different parts of
+the story. On CM, mBERT scored higher for four of five seeds. At seed 73
+it missed all 143 positive examples and scored 39.22, compared with
+76.69 for MuRIL. Descriptively, the other four pairs average 77.26 for
+mBERT and 75.01 for MuRIL. The primary result keeps all five pairs.
+This explains how a row interval can exclude zero while the direction
+of the mean is sensitive to a single training run.
+
+On Kaggle, MuRIL predicted only negatives at seed 13. On THAR, by
+contrast, MuRIL scored higher for every seed, even though its mean lead
+was only 1.89 points. Positive recall was highest on THAR for both models
+(Table~\ref{tab:secondary}). The CM linear SVM scored within 0.13 points
+of MuRIL, so a substantially simpler model remained competitive.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Mean positive recall} & \multicolumn{2}{c}{TF-IDF macro F1}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Dataset & mBERT & MuRIL & Logistic & Linear SVM\\
+\midrule
+Kaggle & 53.60 & 33.09 & 62.87 & 61.12\\
+CM & 55.94 & 67.27 & 74.88 & 75.22\\
+THAR & 77.04 & 81.40 & 69.76 & 67.90\\
+\bottomrule
+\end{tabular}
+\caption{Held-out percentages. Recall averages five neural fits.
+Each lexical baseline is a single fixed fit per dataset.}
+\label{tab:secondary}
+\end{table}
+
+\section{Source and script sensitivity}
+\subsection{When a word list masks missed comments}
+The Kaggle subset combines \texttt{hate\_speech\_tsv} comments with
+\texttt{profanity\_list} entries. All 206 list entries are single words
+labelled positive. Among one-word training rows, 143 of 144 are positive.
+On validation, flagging every single word and nothing else yields
+25 correct flags and no false alarms, yet misses all 252 positive TSV
+comments. We identified this pattern during tuning, before test scoring.
+
+Recomputing all 64 Kaggle tuning epochs on the 684 validation comments
+increased the count of all-negative MuRIL epochs from 9 to 14 of 32.
+At $10^{-5}$ neither tuning seed detected a positive comment in four
+epochs. At $5\times10^{-5}$ the two first epochs caught 24 and 25 list
+entries respectively, but no positive comments. mBERT flagged every
+list entry in every epoch and never predicted a single class on all
+validation comments. A first positive flag is therefore a poor measure
+of when a model begins to identify harmful comments.
+
+We removed the list from all partitions and repeated the full tuning
+and five-seed protocol. In a separate probe we compared eight pairs of
+validation-selected tuning checkpoints: mBERT at $10^{-5}$ and MuRIL
+at $\{1,3,5\}\times10^{-5}$, each with both tuning seeds. We used 20
+English and 20 Romanized Hindi word forms absent as standalone training
+rows, including \emph{table}, \emph{chai} and \emph{paani}. With the list,
+all eight checkpoints flagged all 40 isolated controls. Without it, none
+did. A neutral Hinglish frame also removed all control flags in the
+original eight fits. Repeating a word often retained the flag, ruling
+out a strict one-word-only rule. The 320 decisions reuse the same 40
+controls and are not independent samples.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Model & With list & Without list & Change & 95\% row interval\\
+\midrule
+mBERT & 66.16 & 66.79 & $0.62$ & $[-1.07,2.41]$\\
+MuRIL & 55.32 & 53.24 & $-2.08$ & $[-3.36,-0.82]$\\
+\bottomrule
+\end{tabular}
+\caption{Secondary five-seed test macro F1 on the same 673 TSV comments.
+Change is without minus with the list, in points. We subset the original
+Kaggle decisions rather than re-evaluating on a different population.}
+\label{tab:list}
+\end{table}
+
+Removing the list did not consistently improve held-out comment scores
+(Table~\ref{tab:list}). Two TSV-only MuRIL fits predicted only negatives,
+compared with one two-source fit. Removing the list also changes class
+balance, updates per epoch and potentially the chosen rate. The comparison
+does not isolate length or vocabulary as a causal mechanism.
+
+\subsection{What changes after automatic transliteration?}
+After primary scoring, we converted 327 Devanagari-only THAR test rows
+to Latin and 1,331 Latin-only rows to Devanagari. We excluded 72 mixed
+rows. We applied the Hindi setting of an 8-bit ONNX export of IndicXlit
+word by word with greedy decoding~\cite{madhani,onnx}. We reused the
+original labels and predictions and scored only the converted inputs
+with the ten fixed THAR models. A flip is a change in the predicted class
+for the same row and checkpoint.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+Original & Model & Before & After & Change [95\% interval] & Flips\\
+\midrule
+Devanagari & mBERT & 76.55 & 76.43 & $-0.12\ [-3.97,3.82]$ & 19.39\\
+Devanagari & MuRIL & 80.25 & 77.06 & $-3.19\ [-6.46,-0.01]$ & 15.54\\
+Latin & mBERT & 74.97 & 72.67 & $-2.30\ [-4.21,-0.32]$ & 19.68\\
+Latin & MuRIL & 76.35 & 72.87 & $-3.48\ [-5.03,-1.94]$ & 16.09\\
+\bottomrule
+\end{tabular}
+\caption{Exploratory THAR conversion. Before and after are mean test
+macro F1 across five seeds. Changes are paired percentage points;
+flips are percentages of row-by-seed decisions.}
+\label{tab:script}
+\end{table}
+
+On Devanagari inputs mBERT's mean barely changed, although nearly one
+decision in five flipped (Table~\ref{tab:script}). Every eligible row
+changed during conversion. A spot check found spelling errors; the Latin
+conversion also rewrote English words. The numbers of truncated inputs
+changed by up to five rows per condition. The two directions contain
+different comments. These are responses to transformed text, not an
+experiment that guarantees identical meaning or a pure script effect.
+
+\section{Earlier exploratory experiments}
+The following results predate the fixed splits and remain separate from
+the primary five-seed tests. They motivated the revised design.
 \subsection{Models, preprocessing, and metrics}
 We fine-tune \texttt{bert-base-multilingual-cased} and
 \texttt{google/muril-base-cased} as two-class classifiers. Training uses
@@ -188,13 +399,11 @@ is evaluated separately under each source dataset's label definition.
 Mixed training is single-seed exploratory evidence, not a matched-budget
 ablation of source identity or label policy.
 
-\section{Results}
-\subsection{Three-seed matched comparison}
-Table~\ref{tab:matched} and Figure~\ref{fig:matched} show the repeated
-matched results. mBERT has the higher observed macro F1 on Kaggle and
-CM; MuRIL has the higher observed value on THAR. The Kaggle gap is the
-largest. CM and THAR differences are small, and no confidence intervals
-or significance tests establish reliable superiority.
+\subsection{Earlier three-seed matched comparison}
+Table~\ref{tab:matched} shows the earlier validation-selected results.
+The CM ranking differs from the five-seed test comparison. Split
+membership, training settings and seed sets changed together, so the
+reversal cannot be attributed to a single design decision.
 
 \begin{table}[htbp]
 \centering\small
@@ -216,19 +425,8 @@ change split membership. Evaluation data selects the best epoch.}
 \label{tab:matched}
 \end{table}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=.86\linewidth]{figures/matched_multiseed_macro_f1.png}
-\caption{Three-seed matched selection-set macro F1. Error bars show
-sample standard deviation, not confidence intervals.}
-\label{fig:matched}
-\end{figure}
-
-MuRIL detects fewer positive-labeled Kaggle examples at the default
-threshold, but this is not a universal reluctance to predict harm:
-both models recall approximately 80\% of positives in matched THAR.
-Dataset-level averages also do not imply that mBERT assigns a higher
-positive score to every harmful sentence.
+The earlier Kaggle recall gap motivated the source analysis above.
+It does not establish that MuRIL generally avoids positive predictions.
 
 \subsection{Single-seed cross-dataset evaluation}
 Table~\ref{tab:transfer} gives the full earlier seed-42 matrix.
@@ -397,35 +595,32 @@ adjustment trades missed positives against false alarms and is not a
 general remedy for poor transfer.
 
 \section{Discussion}
-The observed model ranking depends on the dataset condition. mBERT's
-largest advantage occurs on Kaggle, where MuRIL has lower positive
-recall. MuRIL's higher THAR scores and CM--THAR transfer scores are
-consistent with possible alignment between its pretraining and the
-target-domain language. This is a hypothesis, not a demonstrated mechanism.
-Kaggle and CM are predominantly Latin script, but so is THAR; dataset-level
-comparisons cannot establish that either model is better for a script.
+Three observations affect how to interpret a benchmark score. First,
+the average can change direction when one training run fails, as on CM.
+Second, a high fraction of correct flags can reflect a source-specific
+pattern. On Kaggle, flagging list entries required no correct decisions
+on positive comments. Third, aggregate performance can remain similar
+while individual decisions change, as in the THAR conversion experiment.
+Each observation points to a different check: retain failed runs, report
+source-specific errors and compare paired predictions.
 
-Likewise, binary label mapping does not make hate, offense, and religious
-hate interchangeable. Their differences may contribute to transfer
-failure alongside platform, topic, text length, vocabulary, source balance,
-and optimization. The present design varies these factors together.
-Mixture-specific MuRIL failures and partial threshold recovery show why
-default-threshold F1 alone is not a complete account of model behavior.
-
-For practical use, the results favor evaluating candidate models against
-the intended moderation policy and data source, with separate model
-selection and final evaluation. These experiments do not assess live
-deployment, moderator workload, or effects on affected communities.
+The earlier transfer experiments suggest that using a single binary label
+does not make hate, offense and religious hate interchangeable. Platform,
+topic, vocabulary and class balance also vary. The transfer and mixture
+results therefore motivate tests under the revised protocol rather than
+establishing which difference caused the transfer losses.
 
 \section{Limitations and Responsible Use}
-The main evaluation weakness is reuse of matched evaluation data for
-best-epoch selection. Three seeds provide a limited stability check,
-and Kaggle/THAR seeds also change the split. Transfer, mixture, and
-threshold results remain single-seed exploratory evidence. We report
-no significance tests or confidence intervals and do not claim the small
-CM or THAR gaps are reliable population-level differences. Different
-training-pool sizes, no source balancing, and limited hyperparameter
-search further restrict causal comparisons.
+The primary test partitions were reserved for scoring within the revised
+protocol. Earlier work had already examined the collections and some of
+the same examples. Five training seeds and two tuning seeds provide
+limited evidence about future runs. Row resampling does not capture
+variation between users, conversations or platforms. The probe words
+were hand-picked; transliteration quality was not independently rated.
+Transfer, mixture and threshold results remain single-seed diagnostics.
+The earlier matched comparisons reused evaluation data for epoch
+selection. The present study does not measure deployment safety,
+moderator workload or the effects of mistakes on affected communities.
 
 Annotation policies differ; Kaggle's source and geographic metadata are
 incomplete; CM contains duplicate text and some label conflicts. The
@@ -445,28 +640,25 @@ contextualized in any later human review. Model outputs should not be
 treated as authoritative judgments about a person or community.
 
 \section{Conclusion}
-Under the current three-seed matched protocol, mBERT has higher observed
-macro F1 on Kaggle and narrowly on CM, while MuRIL has higher observed
-macro F1 on THAR. Single-seed transfer, lexical baselines, and mixed-source
-training show that this ranking is not stable across evaluation conditions.
-Threshold diagnostics reveal both recoverable conservative predictions
-and more severe nearly constant outputs. These findings support a
-conditional comparison of existing models, with an explicit selection-set
-limitation. Stronger evidence requires an untouched final evaluation,
-repeated transfer and mixture runs, controlled script and label-policy
-comparisons, and independently reviewed error examples.
+mBERT had the higher five-seed mean on Kaggle. MuRIL had the higher
+mean on CM and THAR, but only on THAR did the lead hold across all
+five pairs. The Kaggle word list made some all-negative comment
+predictions look like partial recovery. Removing it changed isolated-word
+behavior without reliably raising comment scores. A useful comparison
+therefore reports which examples a model detects, how often a fit fails,
+and what decisions change under a controlled input perturbation.
 
 \section*{Reproducibility}
-Code, result tables, dataset mappings, and chronological research notes
-are available at
+The code and aggregate results are available at
 \url{https://github.com/OmTheLast/mBERT-vs-MuRIL-cross-dataset-hinglish-hate}.
-The matched table uses
-\path{results/multiseed/matched_multiseed_summary.csv}; transfer and
-baseline results use the CSVs in \path{results/result_analysis/}.
-Mixed results use \path{mixed_training_macro_f1_summary.csv} in that
-directory. Exact preparation and training commands, including CM's
-source-split flags, are provided in \path{docs/running_experiments.md}.
-The journal distinguishes earlier debugging from controlled experiments.
+See \path{docs/matched_v2_protocol.md} for the frozen partitions, rates,
+seeds, and commands. The weights were selected and their hashes recorded
+at commit \texttt{743cd43} before the primary test pass. The test tables
+and script comparison are in \path{results/matched_v2/}. Earlier outputs
+are under \path{results/multiseed/} and \path{results/result_analysis/}.
+The preparation steps are in \path{docs/running_experiments.md}.
+Raw comments, row-level decisions and model weights are not distributed
+with the aggregate tables.
 
 \section*{Tools Note}
 AI tools were used for coding, debugging, and documentation assistance; the research direction, result interpretation, and final claims were reviewed and owned by Om Patnaik.
@@ -511,5 +703,15 @@ Processing}, 2024. \url{https://doi.org/10.1145/3653017}.
 THAR contributors. THAR dataset repository.
 Source metadata checked October 4, 2026.
 \url{https://github.com/aakash-dl/THAR}.
+\bibitem{madhani}
+Y. Madhani et al. Aksharantar: Open Indic-language Transliteration
+Datasets and Models for the Next Billion Users.
+\emph{Findings of EMNLP}, 2023.
+\url{https://aclanthology.org/2023.findings-emnlp.4/}.
+
+\bibitem{onnx}
+AI4Bharat. IndicXlit v1.0. ONNX int8 export by wasi-master,
+revision \texttt{d9399ad}.
+\url{https://huggingface.co/wasi-master/indicxlit-onnx}.
 \end{thebibliography}
 \end{document}
