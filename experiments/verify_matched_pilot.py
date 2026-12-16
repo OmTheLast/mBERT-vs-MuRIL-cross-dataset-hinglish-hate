@@ -6,7 +6,8 @@ import pandas as pd
 import torch
 from safetensors import safe_open
 
-from matched_v2 import MANIFEST, ROOT, RUNS, SEEDS, RATES, REVISIONS, development
+from matched_v2 import (MANIFEST, ROOT, RUNS, SEEDS, RATES, REVISIONS, development,
+                        FINAL_RATES, FINAL_SEEDS)
 from run_cross_dataset_baselines import compute_metrics
 
 
@@ -48,8 +49,14 @@ def verify_run(name, lr=2e-5, seed=101, dataset="Kaggle"):
     assert (len(train), len(val)) == (config["train_rows"], config["validation_rows"])
     assert config["batch_size"] == 16 and config["epochs"] == 4
     steps = math.ceil(len(train) / config["batch_size"])
-    assert seed in SEEDS and lr in RATES and config["revision"] == REVISIONS[name]
-    assert config.get("seed_role") == "tuning" or (seed == 101 and lr == 2e-5)
+    assert lr in RATES and config["revision"] == REVISIONS[name]
+    if seed in FINAL_SEEDS:
+        assert lr == FINAL_RATES[dataset][name] and config["seed_role"] == "final"
+        assert config.get("pad_to_multiple_of") == (32 if dataset == "THAR" else None)
+        assert (config["max_length"], config["warmup_ratio"], config["weight_decay"]) == (256, .1, .01)
+    else:
+        assert seed in SEEDS
+        assert config.get("seed_role") == "tuning" or (seed == 101 and lr == 2e-5)
     pilot_path = run / "paused_1.json"
     pilot = json.loads(pilot_path.read_text()) if pilot_path.exists() else None
     finished = run / "finished.json"
@@ -65,7 +72,10 @@ def verify_run(name, lr=2e-5, seed=101, dataset="Kaggle"):
     assert archived or (chosen_path / "complete").is_file()
     with safe_open(chosen_path / "model.safetensors", framework="pt") as tensors:
         assert tensors.get_tensor("classifier.weight").size(0) == 2
-    score = verify_checkpoint(run / f"checkpoint-{steps * epochs}", epochs, step, steps, archived)
+    if archived and seed in FINAL_SEEDS:
+        score = verify_checkpoint(chosen_path, step // steps, step, steps, True)
+    else:
+        score = verify_checkpoint(run / f"checkpoint-{steps * epochs}", epochs, step, steps, archived)
     assert math.isclose(score, summary["best_validation_f1"])
     selected = run / f"selected_validation_after_{epochs}.csv"
     previous = None

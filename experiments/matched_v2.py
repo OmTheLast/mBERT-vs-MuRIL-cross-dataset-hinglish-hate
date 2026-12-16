@@ -33,6 +33,12 @@ if set(SEEDS) & set(FINAL_SEEDS):
 MANIFEST = "cc027e69f0c42494ce46a2cec83f3f6ad87d34e16cf9bc82ee678e5e40b1a9e7"
 TSV = "KaggleTSV"
 CONDITIONS = (*FILES, TSV)
+FINAL_RATES = {
+    "Kaggle": {"mbert": 1e-5, "muril": 3e-5},
+    "CM": {"mbert": 5e-5, "muril": 2e-5},
+    "THAR": {"mbert": 1e-5, "muril": 2e-5},
+    TSV: {"mbert": 3e-5, "muril": 3e-5},
+}
 LOCK = ROOT / "results/matched_v2/kaggle_tsv_membership.csv"
 
 
@@ -134,7 +140,11 @@ def encode(frame, tokenizer):
 
 
 def tune(args):
-    if args.seed not in SEEDS or args.lr not in RATES:
+    if args.final:
+        if (args.seed not in FINAL_SEEDS or args.lr != FINAL_RATES[args.dataset][args.model]
+                or args.pause_after_epoch):
+            raise ValueError("Outside locked final settings")
+    elif args.seed not in SEEDS or args.lr not in RATES:
         raise ValueError("Outside the tuning grid")
     train, val = development(args.dataset)
     device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
@@ -145,7 +155,7 @@ def tune(args):
     run = RUNS / f"{args.dataset}_{args.model}_lr{args.lr:g}_seed{args.seed}"
     run.mkdir(parents=True, exist_ok=True)
     config = dict(dataset=args.dataset, model=args.model, lr=args.lr, seed=args.seed, device=device,
-                  seed_role="tuning",
+                  seed_role="final" if args.final else "tuning",
                   revision=REVISIONS[args.model], manifest=MANIFEST, epochs=4, max_length=256,
                   train_rows=len(train), validation_rows=len(val), batch_size=16,
                   warmup_ratio=0.1, weight_decay=0.01, torch=str(torch.__version__),
@@ -223,7 +233,8 @@ if __name__ == "__main__":
     p.add_argument("--dataset", choices=CONDITIONS, required=True)
     p.add_argument("--model", choices=MODEL_CHECKPOINTS, required=True)
     p.add_argument("--lr", type=float, choices=RATES, required=True)
-    p.add_argument("--seed", type=int, choices=SEEDS, required=True)
+    p.add_argument("--seed", type=int, choices=SEEDS + FINAL_SEEDS, required=True)
+    p.add_argument("--final", action="store_true", help="Use only the locked final rates and seeds")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--pause-after-epoch", action="store_true")
     p.add_argument("--allow-cpu", action="store_true")

@@ -147,3 +147,27 @@ with the same 256-token cap and attention masks. Release unused MPS cache
 every 50 steps. Keep batch size, data order settings and the optimizer
 schedule unchanged. Apply the same padding in THAR final training. No
 completed scores are discarded. Padding can affect stochastic training.
+
+## Final training lock, December 16
+
+The completed validation grids fixed these rates before final training.
+
+| Condition | mBERT | MuRIL |
+|---|---:|---:|
+| Kaggle | 1e-5 | 3e-5 |
+| CM | 5e-5 | 2e-5 |
+| THAR | 1e-5 | 2e-5 |
+| KaggleTSV (secondary) | 3e-5 | 3e-5 |
+
+For each condition in the table, substitute its exact name for Kaggle:
+
+    .venv/bin/python -u experiments/kaggle_grid.py --dataset Kaggle --final --run --compact
+    .venv/bin/python experiments/kaggle_grid.py --dataset Kaggle --final
+
+The first command runs or resumes the ten fresh fits. The second verifies
+them without training. Both recalculate the rate choices from all 64
+tuning epochs for that condition. Only the winning validation checkpoint
+is retained after verification, along with every epoch's validation
+predictions and scores. Final seeds never determine a new learning rate.
+The training runner does not evaluate on test. The original benchmark and
+its TSV-only comparison share rows and are not independent datasets.
