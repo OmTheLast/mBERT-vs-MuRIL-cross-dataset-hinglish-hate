@@ -1596,3 +1596,15 @@ and selected epoch three. No run was excluded.
 
 [All 40 validation epochs](../results/matched_v2/cm_final_validation.csv) were verified after cleanup.
 No test predictions were used to select checkpoints.
+
+## December 16, 2026: THAR final training, validation only
+
+MuRIL scored higher in each of the five validation seed pairs. Its
+mean macro F1 was 76.62% (sample SD 0.39 points), compared with 75.58%
+(SD 0.55) for mBERT. Mean positive recall was 78.85% and 75.51%,
+respectively. Neither model made one-class predictions in any epoch.
+MuRIL seed 7 resumed from step 1500 of 2020 and selected epoch four.
+These results do not isolate script from topic, data size or label policy.
+
+[All 40 validation epochs](../results/matched_v2/thar_final_validation.csv) were verified after cleanup.
+No test predictions were used to select checkpoints.
