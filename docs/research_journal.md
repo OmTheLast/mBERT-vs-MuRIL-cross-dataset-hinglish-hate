@@ -1534,5 +1534,41 @@ tokens for either tokenizer. The failed attempt contributed no scores.
 The four 1e-5 runs remain pending. No learning rate has been selected
 for THAR and no final test results are reported here.
 
-[Interim epochs](../results/matched_v2/thar_tuning_epochs.csv) |
-[Interim rates](../results/matched_v2/thar_tuning_rates.csv)
+The interim tables are preserved at commit `b7bf507`.
+
+## December 16, 2026: THAR validation tuning complete
+
+The remaining four 1e-5 runs completed. All 64 epochs across 16 runs
+were verified on the same 1,733 validation comments. The original 48
+epoch records did not change. Neither model predicted only one class in
+any epoch. No final seeds or test predictions were used.
+
+Mean validation macro F1 (%) across tuning seeds 101 and 202, selecting
+the highest-scoring epoch within each run:
+
+| Learning rate | mBERT | MuRIL |
+|---|---:|---:|
+| 1e-5 | **75.98** | 76.64 |
+| 2e-5 | 75.49 | **76.73** |
+| 3e-5 | 75.00 | 76.56 |
+| 5e-5 | 73.48 | 75.09 |
+
+The selected mBERT rate was 1e-5 (sample SD 0.80 percentage points,
+positive recall 78.02%). MuRIL selected 2e-5 (SD 0.50 points, recall
+78.33%). Its mean was only 0.09 points above its own 1e-5 result.
+The observed gap between selected models was 0.75 points in MuRIL's
+favor. TF-IDF logistic regression scored 70.67% and linear SVM 66.90%.
+
+At 1e-5 in epoch one, MuRIL detected 617 and 565 of 819 THAR positives,
+respectively, compared with 0/252 positive Kaggle TSV comments in both
+seeds. The early all-negative behavior was not universal. Training size,
+script, content and label definitions differ, so this does not isolate
+the effect of script. Two tuning seeds cannot establish a reliable
+advantage on unseen data.
+
+[THAR epochs](../results/matched_v2/thar_tuning_epochs.csv) |
+[THAR rates](../results/matched_v2/thar_tuning_rates.csv)
+
+Recheck completed local runs without training:
+
+    .venv/bin/python experiments/kaggle_grid.py --dataset THAR
