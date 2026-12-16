@@ -196,3 +196,21 @@ two-source Kaggle decisions, without running those models a second time.
 The reporting script reads cached predictions, not model weights. Keep
 all seeds, including one-class outputs. Intervals are paired across rows
 and conditional on the five fits. No correction for multiple comparisons.
+
+## Secondary THAR script probe
+
+After matched test scoring, freeze a paired text perturbation. Use all
+327 Devanagari-only and 1,331 Latin-only rows, exclude 72 mixed rows.
+Convert each word to the other script, including English words in the
+Latin input; keep digits and punctuation. No label or prediction filters.
+Use the Hindi prefix, greedy decoding, decoder positions starting at 2
+and the [ONNX conversion](https://huggingface.co/wasi-master/indicxlit-onnx)
+of [AI4Bharat IndicXlit](https://github.com/AI4Bharat/IndicXlit).
+The revision is pinned in experiments/thar_script_probe.py. Use ONNX
+Runtime 1.23.2 with the snapshot cached, run the script without arguments
+to inspect eight synthetic examples per direction, then with --run.
+Compare mean macro F1 to cached originals on the same rows using the same
+five checkpoints per model. Report paired row intervals, prediction flips,
+word conversion coverage and input truncation. All rows, including words
+that fail conversion, remain in the comparison. This is a sensitivity
+check, not a human-verified translation or a causal test of script alone.
