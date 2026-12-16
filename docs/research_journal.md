@@ -1654,3 +1654,27 @@ alarms on ordinary isolated words did not guarantee improved comment scores.
 [Per-run results](../results/matched_v2/final_test_per_run.csv) |
 [Means and baselines](../results/matched_v2/final_test_summary.csv) |
 [Paired intervals](../results/matched_v2/final_test_paired.csv)
+
+## December 17, 2026: THAR script sensitivity, secondary
+
+Converted Devanagari-only comments to Latin and Latin-only comments to
+Devanagari. Original decisions came from the frozen test pass. For each
+model the same five checkpoints scored the converted rows. Flip rate is
+the fraction of predictions that changed, averaged across seeds.
+
+| Source | Model | Original F1 | Converted F1 | Change [95% paired row interval] | Flips |
+|---|---|---:|---:|---:|---:|
+| Devanagari | mBERT | 76.55 | 76.43 | -0.12 [-3.97, 3.82] | 19.39% |
+| Devanagari | MuRIL | 80.25 | 77.06 | -3.19 [-6.46, -0.01] | 15.54% |
+| Latin | mBERT | 74.97 | 72.67 | -2.30 [-4.21, -0.32] | 19.68% |
+| Latin | MuRIL | 76.35 | 72.87 | -3.48 [-5.03, -1.94] | 16.09% |
+
+Macro F1 is in percent, changes in points. All 1,658 eligible rows changed.
+A six-row spot check showed imperfect transliteration including a common
+Hindi word rendered as "ac" rather than "ek". English words also change.
+No independent human semantic review was performed. These results do not
+establish script as the cause of the THAR difference. The two directions
+use different original comments. A stable mean can hide changed decisions.
+
+[Coverage](../results/matched_v2/thar_conversion_coverage.csv) |
+[Scores and truncation](../results/matched_v2/thar_script_contrast.csv)
