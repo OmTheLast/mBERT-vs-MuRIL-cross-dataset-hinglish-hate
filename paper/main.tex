@@ -11,8 +11,9 @@
 \setlength{\emergencystretch}{3em}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 
-\title{Cross-Dataset Evaluation of mBERT and MuRIL for\\
-Hinglish and Hindi-English Harmful Speech Detection}
+\title{When Aggregate Scores Mislead:\\
+Fine-Tuning Collapse, Dataset Shortcuts, and Script Sensitivity in
+Hinglish Harmful-Speech Classification}
 \author{Om Patnaik\\\small Independent Researcher}
 \date{Working paper draft, December 17, 2026}
 \begin{document}
@@ -28,9 +29,11 @@ is 69.80 versus 59.05 on Kaggle hate, 69.65 versus 75.35 on CM offense,
 and 74.81 versus 76.70 on THAR religious hate. On CM, mBERT scores higher
 in four training pairs but predicts only negatives in the fifth, reversing
 the mean ranking. On Kaggle, a positive-only word list masks five epochs
-of all-negative predictions on comments. Removing the list eliminates
-flags on 40 ordinary isolated words in eight paired tuning configurations,
-without a consistent improvement on held-out comments. In a separate THAR
+of all-negative predictions on comments. In eight paired tuning
+configurations, models trained with the list flagged all 40 ordinary
+words and all 25 list entries presented in isolation. Their counterparts
+trained without the list flagged neither group. The change did not
+consistently improve scores on held-out comments. In a separate THAR
 probe, converting Devanagari to Latin changes 19.4\% of mBERT decisions
 despite little change in aggregate F1. These findings show why a model
 comparison needs both run-level results and checks on the examples
@@ -61,19 +64,39 @@ automatic script conversion. Neither probe establishes why a model
 performs better on a particular dataset.
 
 \section{Related Work}
-BERT introduced bidirectional Transformer pretraining for language
-understanding~\cite{devlin2019bert}. Its multilingual cased checkpoint
-provides the general multilingual baseline used here. MuRIL focuses on
-Indian languages and includes translated and transliterated pretraining
-signals~\cite{khanuja2021muril}. This makes it a relevant comparison for
-Hindi-English text, without guaranteeing better task-specific performance.
+\paragraph{Hindi-English classification.}
+BERT introduced bidirectional Transformer pretraining~\cite{devlin2019bert}.
+We compare its multilingual cased checkpoint with MuRIL, whose pretraining
+included translated and transliterated Indian-language
+text~\cite{khanuja2021muril}. Bohra et al.~\cite{bohra2018dataset} studied
+hate speech in Hindi-English social media posts. Sharma et
+al.~\cite{sharma2024thar} narrowed the target to religious hate in YouTube
+comments. We retain each collection's definition of a positive example
+rather than assuming that all three measure the same behavior.
 
-Bohra et al.\ introduced a Hindi-English code-mixed hate-speech dataset,
-illustrating the need to study this language setting directly
-\cite{bohra2018dataset}. THAR provides a narrower task: targeted hate
-against religion in Hindi-English YouTube comments~\cite{sharma2024thar}.
-Our contribution is a comparison across source datasets and label
-definitions, rather than a direct reproduction of either dataset paper.
+\paragraph{Instability across training runs.}
+Dodge et al.~\cite{dodge2020} showed that changing the initialization of
+the classification layer or the order of training examples could change
+BERT's performance even with fixed hyperparameters. Mosbach et
+al.~\cite{mosbach2021} traced some failed runs to optimization difficulties
+and distinguished these from differences in generalization between
+successful runs. We therefore report every seed, including runs that
+predicted a single class. We use \emph{collapse} to describe that output
+pattern, not to diagnose vanishing gradients. We did not vary initialization
+and data order independently or measure gradient flow by layer.
+
+\paragraph{Dataset construction and transfer.}
+Gururangan et al.~\cite{gururangan2018} showed how the process of
+collecting inference examples left label cues in the hypothesis alone.
+In abusive-language detection, Wiegand et al.~\cite{wiegand2019} linked
+sampling strategies to differences between within-dataset and
+cross-dataset performance. Fortuna et al.~\cite{fortuna2021} found that
+transfer across English datasets depended on the model and the label
+category, even after standardizing labels. Our Kaggle analysis asks a
+related question within a single collection: can a classifier earn credit
+for detecting positive examples from one source while missing every
+positive comment from another? We compare the same comments and isolated
+words before and after removing the word list from training and selection.
 
 \section{Datasets}
 We use three processed collections (Table~\ref{tab:data}). Their source
@@ -235,6 +258,11 @@ was only 1.89 points. Positive recall was highest on THAR for both models
 (Table~\ref{tab:secondary}). The CM linear SVM scored within 0.13 points
 of MuRIL, so a substantially simpler model remained competitive.
 
+Despite different splits, our THAR test macro F1 scores (mBERT 74.81,
+MuRIL 76.70) followed the same ordering as the binary scores in
+Table~5 of Sharma et al.~\cite{sharma2024thar} (76 and 78, respectively,
+on an 80/10/10 split).
+
 \begin{table}[htbp]
 \centering\small
 \begin{tabular}{lrrrr}
@@ -277,11 +305,15 @@ validation-selected tuning checkpoints: mBERT at $10^{-5}$ and MuRIL
 at $\{1,3,5\}\times10^{-5}$, each with both tuning seeds. We used 20
 English and 20 Romanized Hindi word forms absent as standalone training
 rows, including \emph{table}, \emph{chai} and \emph{paani}. With the list,
-all eight checkpoints flagged all 40 isolated controls. Without it, none
-did. A neutral Hinglish frame also removed all control flags in the
-original eight fits. Repeating a word often retained the flag, ruling
-out a strict one-word-only rule. The 320 decisions reuse the same 40
-controls and are not independent samples.
+all eight checkpoints flagged all 40 isolated controls. Without the list,
+each flagged none. Across the same eight pairs, flags on the 25 isolated
+\texttt{profanity\_list} entries also fell from 25/25 to 0/25 per
+checkpoint. Neither set of models distinguished the two groups in
+isolation. In the original eight fits, a neutral Hinglish sentence
+frame removed all control flags, whereas repeating a word often
+retained the flag. A strict one-word-only rule cannot explain both
+outcomes. Each pair used the same 65 words, so the decisions across
+checkpoints are not independent observations.
 
 \begin{table}[htbp]
 \centering\small
@@ -340,259 +372,37 @@ changed by up to five rows per condition. The two directions contain
 different comments. These are responses to transformed text, not an
 experiment that guarantees identical meaning or a pure script effect.
 
-\section{Earlier exploratory experiments}
-The following results predate the fixed splits and remain separate from
-the primary five-seed tests. They motivated the revised design.
-\subsection{Models, preprocessing, and metrics}
-We fine-tune \texttt{bert-base-multilingual-cased} and
-\texttt{google/muril-base-cased} as two-class classifiers. Training uses
-minimal URL and username normalization, two epochs, learning rate
-$2\times10^{-5}$, weight decay 0.01, batch size 8, and maximum sequence
-length 128. Runs use PyTorch and Hugging Face Transformers, with Apple
-Silicon MPS wrappers; CPU and CUDA wrappers are also provided. Two epochs
-are a shared compute-budget choice, not an optimized stopping point.
+\section{Exploratory transfer, mixtures and thresholds}
+Before fixing the primary splits, we ran three linked experiments with
+seed 42. The earlier matched evaluations also guided epoch selection,
+so we treated these results as exploratory.
+Appendices~\ref{app:early} and~\ref{app:transfer} provide the protocol
+and scores.
 
-Lexical baselines use TF-IDF with logistic regression or a linear support
-vector machine. We report macro F1, positive recall, and selected error
-rates. Macro F1 gives equal weight to the two class F1 scores. Positive
-recall is $\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$; its complement is the
-false-negative rate. Scores refer to agreement with dataset annotations.
-Unless stated otherwise, neural predictions use the largest softmax
-probability, equivalent to a positive-class threshold of 0.50.
+\paragraph{Transfer.}
+When we moved THAR-trained models from THAR to Kaggle without retraining,
+macro F1 fell from 77.9 to 46.2 for MuRIL and from 74.8 to 45.5 for
+mBERT. In the reverse direction, Kaggle-trained mBERT and MuRIL missed
+84.1\% and 91.8\% of THAR positives, respectively. These comparisons
+changed the platform, topic and label definition together.
 
-\subsection{Matched comparison and epoch selection}
-Matched experiments train and evaluate within one dataset. Seeds 7, 13,
-and 42 are used for each model. Kaggle and THAR use stratified 80/20
-splits, with the same seed controlling split membership and training
-randomness. Both models receive the same split within a seed. Their
-standard deviations therefore combine split variation and training
-variation. Kaggle has 3,824 training and 956 evaluation rows; THAR has
-9,239 and 2,310. CM uses the fixed source train+validation portions
-(3,476 rows) for training and the source test portion (424 rows) for
-evaluation across all seeds.
+\paragraph{Mixed training.}
+We trained each model on all three pairwise mixtures and on all sources
+together. Adding CM to Kaggle raised mBERT's Kaggle score from 65.6 to
+68.5, but the same model scored only 49.3 on THAR. MuRIL predicted
+only negatives on all three evaluations after training on Kaggle+CM
+or CM+THAR. It predicted both classes after training on Kaggle+THAR
+or on all three sources.
 
-\textbf{Selection-set limitation.} The Trainer evaluates after each epoch
-and selects the checkpoint with the highest macro F1 on the reported
-evaluation split. These matched scores therefore reuse evaluation data
-for model selection. The CM portion named \emph{test} by its source is also
-used for epoch selection here. None of these matched scores is an estimate
-on an untouched final test set.
-
-\subsection{Transfer and mixed training}
-Transfer uses saved seed-42 checkpoints and evaluates them on the other
-source evaluation portions. The earlier transfer harness removes duplicate
-evaluation text; CM consequently has 415 evaluation rows rather than the
-424 in the matched training summaries. Its matched reference scores are
-computed through that harness. We keep this single-seed matrix separate
-from the three-seed selection-set table.
-
-For mixed training, the builder takes only each source's designated
-training portion: seed-42 stratified training rows for Kaggle and THAR,
-and source train+validation rows for CM. It concatenates and shuffles
-these rows without source balancing or semantic relabeling. The input
-pool sizes are 7,300 for Kaggle+CM, 13,063 for Kaggle+THAR, 12,715 for
-CM+THAR, and 16,539 for all three. The training runner then makes an
-internal 80/20 training/selection split of each pool. Designated source
-evaluation rows are excluded from the pool by split membership; duplicate
-text across portions remains a separate integrity concern. Each mixture
-is evaluated separately under each source dataset's label definition.
-Mixed training is single-seed exploratory evidence, not a matched-budget
-ablation of source identity or label policy.
-
-\subsection{Earlier three-seed matched comparison}
-Table~\ref{tab:matched} shows the earlier validation-selected results.
-The CM ranking differs from the five-seed test comparison. Split
-membership, training settings and seed sets changed together, so the
-reversal cannot be attributed to a single design decision.
-
-\begin{table}[htbp]
-\centering\small
-\begin{tabular}{llrr}
-\toprule
-Dataset & Model & Macro F1 & Positive recall\\
-\midrule
-Kaggle & mBERT & $67.5\pm2.1$ & $46.9\pm8.5$\\
-       & MuRIL & $58.1\pm5.7$ & $25.1\pm8.5$\\
-CM     & mBERT & $77.7\pm1.9$ & $70.7\pm1.3$\\
-       & MuRIL & $76.1\pm2.3$ & $64.4\pm8.3$\\
-THAR   & mBERT & $74.7\pm0.1$ & $79.3\pm2.0$\\
-       & MuRIL & $76.5\pm1.3$ & $79.7\pm0.6$\\
-\bottomrule
-\end{tabular}
-\caption{Three-seed matched selection-set results, mean $\pm$ sample
-standard deviation, in percent (seeds 7, 13, 42). Kaggle/THAR seeds also
-change split membership. Evaluation data selects the best epoch.}
-\label{tab:matched}
-\end{table}
-
-The earlier Kaggle recall gap motivated the source analysis above.
-It does not establish that MuRIL generally avoids positive predictions.
-
-\subsection{Single-seed cross-dataset evaluation}
-Table~\ref{tab:transfer} gives the full earlier seed-42 matrix.
-THAR-trained MuRIL falls from 77.9 macro F1 on THAR to 46.2 on Kaggle,
-a gap of 31.7 percentage points. mBERT shows a similar THAR-to-Kaggle
-gap of 29.3 points. MuRIL scores higher in both CM--THAR transfer
-directions, but neither architecture transfers consistently across all
-source pairs. These observations establish sensitivity to evaluation
-conditions, not a causal effect of label mismatch.
-
-\begin{table}[htbp]
-\centering\small
-\begin{tabular}{llrr}
-\toprule
-Training source & Evaluation source & mBERT & MuRIL\\
-\midrule
-Kaggle & Kaggle & 65.6 & 56.6\\
-Kaggle & CM     & 51.4 & 50.4\\
-Kaggle & THAR   & 44.8 & 41.0\\
-CM     & Kaggle & 51.6 & 53.4\\
-CM     & CM     & 78.3 & 74.8\\
-CM     & THAR   & 58.3 & 59.7\\
-THAR   & Kaggle & 45.5 & 46.2\\
-THAR   & CM     & 59.8 & 65.1\\
-THAR   & THAR   & 74.8 & 77.9\\
-\bottomrule
-\end{tabular}
-\caption{Exploratory seed-42 macro F1 (percent), using the earlier
-deduplicated evaluation harness. Diagonal references are single-seed
-scores, not the means in Table~\ref{tab:matched}.}
-\label{tab:transfer}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=.94\linewidth]{figures/transformer_primary_macro_f1_matrix.png}
-\caption{Exploratory seed-42 macro F1 across source pairs. Each panel
-uses the same conditions as Table~\ref{tab:transfer}.}
-\label{fig:transfer}
-\end{figure}
-
-\subsection{TF-IDF comparison}
-Table~\ref{tab:baseline} compares the highest-scoring transformer and
-TF-IDF baseline in each listed seed-42 condition. The baseline is
-competitive on CM and scores higher in Kaggle--THAR transfer in both
-directions. These are descriptive best-of-family comparisons, not
-independently validated model-selection results. Strong lexical
-baselines limit claims that a transformer necessarily transfers better.
-
-\begin{table}[htbp]
-\centering\small
-\begin{tabular}{llrrr}
-\toprule
-Train & Evaluate & Transformer & TF-IDF & Difference\\
-\midrule
-Kaggle & Kaggle & 65.6 & 61.4 & $+4.1$\\
-CM     & CM     & 78.3 & 77.6 & $+0.7$\\
-THAR   & THAR   & 77.9 & 70.6 & $+7.3$\\
-Kaggle & THAR   & 44.8 & 49.9 & $-5.2$\\
-THAR   & Kaggle & 46.2 & 51.0 & $-4.9$\\
-\bottomrule
-\end{tabular}
-\caption{Exploratory single-seed macro F1 (percent); differences are
-percentage points computed before rounding. The listed TF-IDF baseline
-is logistic regression in all five conditions.}
-\label{tab:baseline}
-\end{table}
-
-\subsection{Mixed-dataset training}
-Table~\ref{tab:mixed} reports all four mixtures. Kaggle+CM mBERT reaches
-68.5 on Kaggle versus 65.6 in the corresponding single-source matrix,
-but its THAR score remains 49.3. MuRIL produces all-negative predictions
-on all three source evaluations after Kaggle+CM or CM+THAR training.
-Both models produce positive predictions after Kaggle+THAR and all-source
-training. In the all-source condition, mBERT scores higher on Kaggle and
-CM, while MuRIL scores higher on THAR. Pool sizes and source proportions
-differ, so the study does not isolate the contribution of any added source.
-
-\begin{table}[htbp]
-\centering\small
-\begin{tabular}{llrrr}
-\toprule
-Training mixture & Model & Kaggle & CM & THAR\\
-\midrule
-Kaggle+CM & mBERT & 68.5 & 71.5 & 49.3\\
-          & MuRIL & 37.9 & 39.2 & 34.5\\
-CM+THAR   & mBERT & 47.3 & 75.6 & 75.6\\
-          & MuRIL & 37.9 & 39.2 & 34.5\\
-Kaggle+THAR & mBERT & 68.2 & 54.1 & 74.9\\
-            & MuRIL & 66.6 & 59.3 & 76.5\\
-All three & mBERT & 68.9 & 74.5 & 74.0\\
-          & MuRIL & 67.2 & 74.2 & 76.2\\
-\bottomrule
-\end{tabular}
-\caption{Exploratory seed-42 mixed-training macro F1 (percent) at the
-default threshold. Each evaluation column retains its own label meaning.
-MuRIL's first two mixtures predict no positives; their nonzero macro F1
-comes from the negative class. Source evaluation sizes are 956, 415,
-and 2,310 for Kaggle, CM, and THAR, respectively.}
-\label{tab:mixed}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=.94\linewidth]{figures/mixed_training_macro_f1.png}
-\caption{Exploratory seed-42 mixed-training macro F1. These values have
-not been repeated across seeds and have no estimated uncertainty bars.}
-\label{fig:mixed}
-\end{figure}
-
-\section{Error and Threshold Analysis}
-\subsection{Measured false negatives}
-The earlier seed-42 matrix gives matched false-negative rates of 61.4\%
-for mBERT and 77.7\% for MuRIL on Kaggle; 31.3\% and 44.9\% on CM;
-and 22.3\% and 19.7\% on THAR. Kaggle-to-THAR rates rise to 84.1\%
-and 91.8\%. These are individual-run outcomes, not three-seed means.
-They support a dataset-specific comparison of missed positive labels.
-Script and keyword associations in the error reports remain descriptive;
-the study does not separate script from topic or label policy.
-
-\subsection{Automated error tags}
-A rule-based script tags a 285-row selected error sample using keywords,
-script flags, length, and source identity. These are automated heuristic
-tags, not independently human-reviewed annotations. The historical tag
-\texttt{cross\_dataset\_label\_mismatch} is assigned to every transfer
-row. Its 191 occurrences (67.0\% of the sample) therefore describe the
-sample's composition and cannot show that label mismatch caused 67.0\%
-of errors. The other tags are candidate cues for human review. No
-validated causal error taxonomy is claimed.
-
-\subsection{Threshold diagnostics and prediction collapse}
-For Kaggle+CM MuRIL, positive scores lie below 0.50, with a maximum
-near 0.466 in the diagnostic evaluations. A threshold of 0.42 selected
-on the reconstructed internal validation portion recovers positive
-predictions (Table~\ref{tab:threshold}). Thus, all-negative default
-predictions do not by themselves show that no useful ranking signal
-was learned. By contrast, CM+THAR MuRIL produces almost constant positive
-scores near 0.4456; validation threshold selection retains 0.50 and
-does not recover the same behavior.
-
-\begin{table}[htbp]
-\centering\small
-\begin{tabular}{lrrrr}
-\toprule
-Evaluation & Default F1 & Tuned F1 & Default recall & Tuned recall\\
-\midrule
-Kaggle & 37.9 & 60.9 & 0.0 & 52.3\\
-CM     & 39.2 & 58.4 & 0.0 & 47.6\\
-THAR   & 34.5 & 52.0 & 0.0 & 29.4\\
-\bottomrule
-\end{tabular}
-\caption{Exploratory seed-42 Kaggle+CM MuRIL threshold transfer,
-percent. F1 means macro F1; recall is positive recall. The fixed 0.42
-threshold is selected on reconstructed internal validation data, not
-separately optimized on each displayed evaluation set.}
-\label{tab:threshold}
-\end{table}
-
-The diagnostic script reconstructs validation splits from cleaned,
-deduplicated rows, so these metrics need not equal the Trainer's saved
-selection metrics. Threshold searches optimized directly on an evaluation
-set are diagnostic only. We also exclude matched Kaggle-only threshold
-improvements from independent test claims because their reconstructed
-validation split overlaps the reported Kaggle evaluation split. Threshold
-adjustment trades missed positives against false alarms and is not a
-general remedy for poor transfer.
+\paragraph{Did the threshold hide a useful ranking?}
+For Kaggle+CM MuRIL, the highest positive-class score was about 0.466.
+A threshold of 0.42, chosen on the mixture's internal validation rows,
+raised macro F1 from 37.9 to 60.9 on Kaggle, 39.2 to 58.4 on CM and
+34.5 to 52.0 on THAR. By contrast, CM+THAR MuRIL assigned nearly
+constant scores around 0.4456. Validation retained the 0.50 threshold
+and recovered no positives. Identical all-negative decisions thus hid
+different score distributions. We did not tune thresholds in the
+five-seed test comparison.
 
 \section{Discussion}
 Three observations affect how to interpret a benchmark score. First,
@@ -663,7 +473,7 @@ with the aggregate tables.
 \section*{Tools Note}
 AI tools were used for coding, debugging, and documentation assistance; the research direction, result interpretation, and final claims were reviewed and owned by Om Patnaik.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{devlin2019bert}
 J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova.
 BERT: Pre-training of Deep Bidirectional Transformers for Language
@@ -681,6 +491,37 @@ A Dataset of Hindi-English Code-Mixed Social Media Text for Hate Speech
 Detection. In \emph{Second Workshop on Computational Modeling of People's
 Opinions, Personality, and Emotions in Social Media}, pp. 36--41, 2018.
 \url{https://aclanthology.org/W18-1105/}.
+
+\bibitem{dodge2020}
+J. Dodge, G. Ilharco, R. Schwartz, A. Farhadi, H. Hajishirzi, and
+N. A. Smith. Fine-Tuning Pretrained Language Models: Weight
+Initializations, Data Orders, and Early Stopping.
+arXiv:2002.06305, 2020. \url{https://arxiv.org/abs/2002.06305}.
+
+\bibitem{mosbach2021}
+M. Mosbach, M. Andriushchenko, and D. Klakow.
+On the Stability of Fine-tuning BERT: Misconceptions, Explanations, and
+Strong Baselines. In \emph{ICLR}, 2021.
+\url{https://openreview.net/forum?id=nzpLWnVAyah}.
+
+\bibitem{gururangan2018}
+S. Gururangan, S. Swayamdipta, O. Levy, R. Schwartz, S. R. Bowman,
+and N. A. Smith. Annotation Artifacts in Natural Language Inference Data.
+In \emph{NAACL-HLT}, pp. 107--112, 2018.
+\url{https://aclanthology.org/N18-2017/}.
+
+\bibitem{wiegand2019}
+M. Wiegand, J. Ruppenhofer, and T. Kleinbauer.
+Detection of Abusive Language: the Problem of Biased Datasets.
+In \emph{NAACL-HLT}, pp. 602--608, 2019.
+\url{https://aclanthology.org/N19-1060/}.
+
+\bibitem{fortuna2021}
+P. Fortuna, J. Soler-Company, and L. Wanner.
+How well do hate speech, toxicity, abusive and offensive language
+classification models generalize across datasets?
+\emph{Information Processing \& Management}, 58(3):102524, 2021.
+\url{https://doi.org/10.1016/j.ipm.2021.102524}.
 
 \bibitem{dhekane2024kaggle}
 S. Dhekane. Code-Mixed Hinglish Hate Speech Detection Dataset.
@@ -714,4 +555,149 @@ AI4Bharat. IndicXlit v1.0. ONNX int8 export by wasi-master,
 revision \texttt{d9399ad}.
 \url{https://huggingface.co/wasi-master/indicxlit-onnx}.
 \end{thebibliography}
+
+\clearpage
+\appendix
+\section{Earlier selection sets and lexical baselines}
+\label{app:early}
+These experiments preceded the held-out protocol. We used two epochs,
+a learning rate of $2\times10^{-5}$, weight decay 0.01, batches of eight
+and a 128-token limit. We normalized URLs and usernames. The budget was
+fixed for both models. We chose the epoch with the highest macro F1 on
+the same rows used for reporting in Table~\ref{tab:matched}.
+
+With seeds 7, 13 and 42, we stratified Kaggle and THAR into 80/20
+partitions. The same seed controlled both partition membership and
+training randomness, so their effects were not separable. Kaggle had
+3,824 training and 956 evaluation rows; THAR had 9,239 and 2,310.
+For CM, we trained on the source training and validation sets together
+(3,476 rows) and selected epochs on the 424 source test rows. These
+splits were identical for both models within a seed.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{llrr}
+\toprule
+Dataset & Model & Macro F1 & Positive recall\\
+\midrule
+Kaggle & mBERT & $67.5\pm2.1$ & $46.9\pm8.5$\\
+       & MuRIL & $58.1\pm5.7$ & $25.1\pm8.5$\\
+CM     & mBERT & $77.7\pm1.9$ & $70.7\pm1.3$\\
+       & MuRIL & $76.1\pm2.3$ & $64.4\pm8.3$\\
+THAR   & mBERT & $74.7\pm0.1$ & $79.3\pm2.0$\\
+       & MuRIL & $76.5\pm1.3$ & $79.7\pm0.6$\\
+\bottomrule
+\end{tabular}
+\caption{Earlier matched scores in percent (mean $\pm$ sample SD,
+three seeds). These were selection scores, not held-out test estimates.}
+\label{tab:matched}
+\end{table}
+
+The seed-42 evaluation code removed repeated evaluation texts, leaving
+415 CM rows instead of 424. Table~\ref{tab:baseline} compares the
+highest observed score in each model family on this basis. Logistic
+regression was the higher-scoring TF-IDF classifier in the five listed
+conditions. These descriptive maxima did not result from independent
+model selection.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{llrrr}
+\toprule
+Train & Evaluate & Transformer & TF-IDF & Difference\\
+\midrule
+Kaggle & Kaggle & 65.6 & 61.4 & $+4.1$\\
+CM     & CM     & 78.3 & 77.6 & $+0.7$\\
+THAR   & THAR   & 77.9 & 70.6 & $+7.3$\\
+Kaggle & THAR   & 44.8 & 49.9 & $-5.2$\\
+THAR   & Kaggle & 46.2 & 51.0 & $-4.9$\\
+\bottomrule
+\end{tabular}
+\caption{Earlier seed-42 macro F1 in percent. Differences in
+points were computed before rounding.}
+\label{tab:baseline}
+\end{table}
+
+\clearpage
+\section{Transfer and mixture diagnostics}
+\label{app:transfer}
+We evaluated the seed-42 checkpoints across the earlier source partitions.
+The \href{https://github.com/OmTheLast/mBERT-vs-MuRIL-cross-dataset-hinglish-hate/blob/c4ed81a/paper/figures/transformer_primary_macro_f1_matrix.png}{transfer heatmap}
+and \href{https://github.com/OmTheLast/mBERT-vs-MuRIL-cross-dataset-hinglish-hate/blob/c4ed81a/paper/figures/mixed_training_macro_f1.png}{mixture chart}
+show the same scores as Tables~\ref{tab:transfer} and~\ref{tab:mixed}.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{llrr}
+\toprule
+Training source & Evaluation source & mBERT & MuRIL\\
+\midrule
+Kaggle & Kaggle & 65.6 & 56.6\\
+Kaggle & CM     & 51.4 & 50.4\\
+Kaggle & THAR   & 44.8 & 41.0\\
+CM     & Kaggle & 51.6 & 53.4\\
+CM     & CM     & 78.3 & 74.8\\
+CM     & THAR   & 58.3 & 59.7\\
+THAR   & Kaggle & 45.5 & 46.2\\
+THAR   & CM     & 59.8 & 65.1\\
+THAR   & THAR   & 74.8 & 77.9\\
+\bottomrule
+\end{tabular}
+\caption{Earlier seed-42 macro F1 in percent after evaluation
+text deduplication. Each evaluation used its source labels.}
+\label{tab:transfer}
+\end{table}
+
+For mixtures we pooled and shuffled the designated training portions
+without balancing sources or relabelling examples. The pools contained
+7,300 rows for Kaggle+CM, 12,715 for CM+THAR, 13,063 for Kaggle+THAR
+and 16,539 for all three. Each pool was split 80/20 for training and
+selection. We excluded designated evaluation rows by membership, but
+could not rule out repeated texts across partitions.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{llrrr}
+\toprule
+Training mixture & Model & Kaggle & CM & THAR\\
+\midrule
+Kaggle+CM & mBERT & 68.5 & 71.5 & 49.3\\
+          & MuRIL & 37.9 & 39.2 & 34.5\\
+CM+THAR   & mBERT & 47.3 & 75.6 & 75.6\\
+          & MuRIL & 37.9 & 39.2 & 34.5\\
+Kaggle+THAR & mBERT & 68.2 & 54.1 & 74.9\\
+            & MuRIL & 66.6 & 59.3 & 76.5\\
+All three & mBERT & 68.9 & 74.5 & 74.0\\
+          & MuRIL & 67.2 & 74.2 & 76.2\\
+\bottomrule
+\end{tabular}
+\caption{Earlier seed-42 mixture macro F1 in percent at threshold
+0.50. MuRIL's scores for Kaggle+CM and CM+THAR came entirely from the
+negative class.}
+\label{tab:mixed}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Evaluation & Default F1 & Tuned F1 & Default recall & Tuned recall\\
+\midrule
+Kaggle & 37.9 & 60.9 & 0.0 & 52.3\\
+CM     & 39.2 & 58.4 & 0.0 & 47.6\\
+THAR   & 34.5 & 52.0 & 0.0 & 29.4\\
+\bottomrule
+\end{tabular}
+\caption{Earlier seed-42 Kaggle+CM MuRIL, in percent. We selected
+0.42 on reconstructed internal validation data and applied it unchanged
+to all three evaluations. F1 denotes macro F1; recall is positive recall.}
+\label{tab:threshold}
+\end{table}
+
+The threshold diagnostic reconstructed validation rows after cleaning
+and deduplication. We excluded threshold searches on evaluation rows
+from independent comparisons. A separate rule-based error analysis
+assigned a label-mismatch tag to all 191 transfer rows in a 285-row
+sample by design. That count described the sample composition, not
+the number of errors caused by label differences.
 \end{document}
